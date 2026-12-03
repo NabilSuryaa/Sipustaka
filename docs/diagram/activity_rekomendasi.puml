@@ -1,0 +1,46 @@
+@startuml
+title Activity Diagram - FR009 Rekomendasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+|Anggota|
+start
+:Login dan membuka halaman Rekomendasi;
+
+|Sistem Web|
+:Kirim permintaan\nGET /api/rekomendasi/{id_anggota}?n=5;
+
+|RecommendationService|
+:Ambil riwayat peminjaman anggota;
+if (Riwayat peminjaman ada?) then (ya)
+  :Bentuk profil minat\n(rata-rata vektor TF-IDF judul + genre\nbuku yang pernah dipinjam);
+  :Hitung kemiripan cosine profil\ndengan semua buku;
+  :Buang buku yang sudah pernah dipinjam;
+  :Urutkan skor, ambil N teratas;
+  :Set sumber = "riwayat";
+else (tidak, skenario A1)
+  :Ambil buku paling populer;
+  :Set sumber = "populer";
+endif
+:Kembalikan daftar buku + skor + sumber (JSON);
+
+|Sistem Web|
+if (Data berhasil dimuat?) then (ya)
+  if (Ada buku yang direkomendasikan?) then (ya)
+    :Tampilkan kartu buku\n(Kecocokan %, status Tersedia/Dipinjam);
+    if (Sumber = riwayat?) then (ya)
+      :Judul "Berdasarkan minatmu pada ...";
+    else (tidak)
+      :Tampilkan keterangan riwayat belum ada\n+ daftar buku populer;
+    endif
+  else (tidak)
+    :Tampilkan pesan "Rekomendasi tidak ditemukan";
+  endif
+else (gagal)
+  :Tampilkan pesan "Gagal dimuat"\n+ tombol Coba lagi;
+endif
+
+|Anggota|
+:Melihat hasil rekomendasi;
+stop
+@enduml
