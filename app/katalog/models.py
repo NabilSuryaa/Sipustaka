@@ -1,4 +1,4 @@
-from django.db import models
+﻿from django.db import models
 
 class Buku(models.Model):
     id_buku = models.AutoField(primary_key=True)
@@ -20,7 +20,7 @@ class Buku(models.Model):
 
     class Meta:
         db_table = 'buku'
-        managed = False  # Menggunakan tabel dari schema.sql MySQL secara langsung
+        managed = True
 
     def __str__(self):
         return f"{self.judul} ({self.penulis})"
@@ -35,7 +35,7 @@ class Users(models.Model):
 
     class Meta:
         db_table = 'users'
-        managed = False
+        managed = True
 
 class Anggota(models.Model):
     id_anggota = models.AutoField(primary_key=True)
@@ -52,7 +52,7 @@ class Anggota(models.Model):
 
     class Meta:
         db_table = 'anggota'
-        managed = False
+        managed = True
 
 class Peminjaman(models.Model):
     id_peminjaman = models.AutoField(primary_key=True)
@@ -67,4 +67,4 @@ class Peminjaman(models.Model):
 
     class Meta:
         db_table = 'peminjaman'
-        managed = False
+        managed = True
