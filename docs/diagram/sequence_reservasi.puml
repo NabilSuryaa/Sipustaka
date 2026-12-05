@@ -1,0 +1,65 @@
+@startuml
+title Sequence Diagram - FR007 Reservasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+
+actor Anggota
+participant "Halaman Detail Buku\n(Browser)" as UI
+participant "View Reservasi" as View
+participant "ReservasiService" as Svc
+database "Database\n(Buku, Reservasi, Peminjaman)" as DB
+actor Pustakawan
+
+== Membuat reservasi ==
+Anggota -> UI : Klik "Reservasi buku ini"
+UI -> View : POST /reservasi/{id_buku}/
+View -> Svc : buat_reservasi(id_anggota, id_buku)
+Svc -> DB : Ambil jumlah_tersedia buku
+DB --> Svc : jumlah_tersedia
+
+alt Buku masih tersedia
+    Svc --> View : ditolak (buku tersedia)
+    View --> UI : Pesan "Buku tersedia, silakan pinjam"
+else Anggota sudah punya reservasi aktif
+    Svc --> View : ditolak (duplikat)
+    View --> UI : Pesan penolakan
+else Semua eksemplar dipinjam
+    Svc -> DB : Hitung antrean aktif buku ini
+    DB --> Svc : jumlah antrean
+    Svc -> DB : Simpan Reservasi (status Menunggu, antrean = jumlah + 1)
+    DB --> Svc : reservasi tersimpan
+    Svc --> View : reservasi + nomor antrean
+    View --> UI : Konfirmasi + nomor antrean
+end
+UI --> Anggota : Tampilkan hasil
+
+== Buku dikembalikan ==
+Pustakawan -> View : Proses pengembalian buku
+View -> Svc : proses_pengembalian(id_peminjaman)
+Svc -> DB : Tambah stok buku
+Svc -> DB : Cari reservasi Menunggu dengan antrean terkecil
+
+alt Ada antrean
+    DB --> Svc : reservasi pertama
+    Svc -> DB : Ubah status = Siap diambil, isi batas_ambil
+    Svc --> View : anggota yang perlu diberi tahu
+    View --> Anggota : Notifikasi "Buku siap diambil"
+else Tidak ada antrean
+    DB --> Svc : kosong
+    Svc --> View : buku tersedia umum
+end
+
+== Anggota melihat atau membatalkan ==
+Anggota -> UI : Buka tab Reservasi
+UI -> View : GET daftar reservasi
+View -> DB : Ambil reservasi anggota
+DB --> View : daftar + status
+View --> UI : Tampilkan daftar
+opt Anggota membatalkan
+    Anggota -> UI : Klik Batalkan
+    UI -> View : POST batalkan
+    View -> Svc : batalkan(id_reservasi)
+    Svc -> DB : status = Dibatalkan, antrean di belakangnya maju
+end
+@enduml

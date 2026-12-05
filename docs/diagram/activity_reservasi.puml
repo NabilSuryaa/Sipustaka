@@ -1,0 +1,69 @@
+@startuml
+title Activity Diagram - FR007 Reservasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+|Anggota|
+start
+:Buka Detail Buku;
+:Klik "Reservasi buku ini";
+
+|Sistem|
+if (Semua eksemplar sedang dipinjam?) then (tidak)
+  :Tolak reservasi\n(tampilkan: buku tersedia, silakan pinjam);
+  |Anggota|
+  :Melihat pesan penolakan;
+  stop
+else (ya)
+endif
+if (Anggota sudah punya reservasi aktif\nuntuk buku ini?) then (ya)
+  :Tolak reservasi (duplikat);
+  |Anggota|
+  :Melihat pesan penolakan;
+  stop
+else (tidak)
+endif
+:Simpan reservasi\nstatus = Menunggu\nnomor antrean = jumlah antrean + 1;
+:Tampilkan konfirmasi + nomor antrean;
+
+|Anggota|
+:Melihat reservasi di tab Reservasi\n(Pinjaman Saya);
+
+|Pustakawan|
+:Memproses pengembalian buku;
+
+|Sistem|
+:Stok buku bertambah;
+if (Ada antrean reservasi\nuntuk buku ini?) then (ya)
+  :Reservasi antrean pertama\nstatus = Siap diambil;
+  :Tetapkan batas_ambil;
+  :Kirim notifikasi ke anggota;
+else (tidak)
+  :Buku kembali tersedia umum;
+  stop
+endif
+
+|Anggota|
+if (Mengambil buku sebelum batas_ambil?) then (ya)
+  |Pustakawan|
+  :Proses peminjaman untuk anggota;
+  |Sistem|
+  :Reservasi status = Selesai;
+else (tidak)
+  |Sistem|
+  :Reservasi status = Kedaluwarsa;
+  :Antrean berikutnya\nstatus = Siap diambil;
+endif
+
+|Anggota|
+:Melihat status terbaru;
+stop
+
+note right
+  Pembatalan oleh anggota:
+  status = Dibatalkan,
+  nomor antrean di belakangnya maju satu.
+  Perpanjangan peminjaman diblokir
+  bila buku itu punya antrean.
+end note
+@enduml
