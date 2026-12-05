@@ -1,0 +1,15 @@
+<div class="sip-cover-frame {{ cover_class|default:'' }}" role="img" aria-label="Sampul {{ buku.judul }} oleh {{ buku.penulis|default:'penulis tidak diketahui' }}">
+  <div class="sip-cover-art{% if buku.id_buku|divisibleby:4 %} sip-cover-art--blue{% elif buku.id_buku|divisibleby:3 %} sip-cover-art--wine{% elif buku.id_buku|divisibleby:2 %} sip-cover-art--gold{% endif %}" aria-hidden="true">
+    <span class="sip-cover-brand">SIPUSTAKA</span>
+    <div class="sip-cover-copy">
+      <span class="sip-cover-kicker">{{ buku.kategori|default:"Koleksi Umum" }}</span>
+      <div class="sip-cover-title">{{ buku.judul }}</div>
+      <div class="sip-cover-rule"></div>
+      <span class="sip-cover-author">{{ buku.penulis|default:"Penulis tidak diketahui" }}</span>
+    </div>
+    <span class="sip-cover-footer">KOLEKSI PERPUSTAKAAN KAMPUS</span>
+  </div>
+  {% if buku.thumbnail %}
+    <img class="sip-cover-image" data-book-cover src="{{ buku.thumbnail }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
+  {% endif %}
+</div>

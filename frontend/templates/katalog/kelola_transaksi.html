@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Transaksi Peminjaman | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Sirkulasi</span>
+  <h1 class="h2 mt-1 mb-1">Transaksi Peminjaman</h1>
+  <p class="text-secondary mb-0">Catat peminjaman dan pengembalian koleksi di meja layanan.</p>
+</header>
+
+<section class="sip-card p-3 p-lg-4 mb-4">
+  <h2 class="h5 mb-3">Catat peminjaman</h2>
+  <form method="post" action="{% url 'proses_peminjaman' %}" class="row g-3 align-items-end">
+    {% csrf_token %}
+    <div class="col-12 col-lg-5">
+      <label class="form-label" for="loan-member">Anggota</label>
+      <select class="form-select" id="loan-member" name="id_anggota" required>
+        <option value="">Pilih anggota aktif</option>
+        {% for anggota in anggota_aktif %}
+          <option value="{{ anggota.id_anggota }}">{{ anggota.kode_anggota }} — {{ anggota.nama }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-5">
+      <label class="form-label" for="loan-book">Buku</label>
+      <select class="form-select" id="loan-book" name="id_buku" required>
+        <option value="">Pilih buku tersedia</option>
+        {% for buku in buku_tersedia %}
+          <option value="{{ buku.id_buku }}">{{ buku.judul }} ({{ buku.jumlah_tersedia }} tersedia)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-2 d-grid"><button class="btn btn-sip" type="submit">Catat Pinjam</button></div>
+  </form>
+  {% if not anggota_aktif %}<p class="small text-secondary mt-3 mb-0">Belum ada anggota aktif yang dapat dipilih.</p>{% endif %}
+  {% if not buku_tersedia %}<p class="small text-secondary mt-2 mb-0">Tidak ada buku tersedia untuk dipinjam.</p>{% endif %}
+</section>
+
+<section class="sip-card p-3 p-lg-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div><h2 class="h5 mb-1">Peminjaman aktif</h2><p class="small text-secondary mb-0">Jatuh tempo dalam 7 hari sejak transaksi.</p></div>
+    <form method="get" class="d-flex gap-2">
+      <label class="visually-hidden" for="loan-search">Cari transaksi</label>
+      <input class="form-control" id="loan-search" name="q" value="{{ query }}" placeholder="Nama, NIM/NIP, judul">
+      <button class="btn btn-outline-success" type="submit">Cari</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Transaksi</th><th>Anggota</th><th>Buku</th><th>Jatuh tempo</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+        {% for item in pinjaman %}
+          <tr>
+            <td><span class="small fw-semibold">{{ item.kode_transaksi }}</span><span class="d-block small text-secondary">{{ item.tanggal_pinjam|date:"d M Y" }}</span></td>
+            <td>{{ item.id_anggota.nama }}<span class="d-block small text-secondary">{{ item.id_anggota.kode_anggota }}</span></td>
+            <td>{{ item.id_buku.judul }}</td>
+            <td>{{ item.tanggal_jatuh_tempo|date:"d M Y" }}</td>
+            <td>
+              {% if item.tanggal_jatuh_tempo < hari_ini %}
+                <span class="badge text-bg-danger">Terlambat</span>
+              {% else %}
+                <span class="badge text-bg-warning">Dipinjam</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <form method="post" action="{% url 'proses_pengembalian' item.id_peminjaman %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-success" type="submit">Proses Kembali</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="6">Tidak ada transaksi peminjaman aktif.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

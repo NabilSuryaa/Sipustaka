@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Pinjaman Saya | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Aktivitas Anggota</span>
+  <h1 class="h2 mt-1 mb-1">Pinjaman Saya</h1>
+  <p class="text-secondary mb-0">Pantau buku yang sedang dipinjam dan riwayat pengembalian.</p>
+</header>
+<section class="sip-card p-3 p-lg-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Dikembalikan</th><th>Status</th><th>Denda</th></tr></thead>
+      <tbody>
+        {% for item in pinjaman %}
+          <tr>
+            <td><span class="fw-semibold">{{ item.id_buku.judul }}</span><span class="d-block small text-secondary">{{ item.id_buku.penulis|default:"-" }}</span></td>
+            <td>{{ item.tanggal_pinjam|date:"d M Y" }}</td>
+            <td>{{ item.tanggal_jatuh_tempo|date:"d M Y" }}</td>
+            <td>{{ item.tanggal_kembali|date:"d M Y"|default:"-" }}</td>
+            <td>
+              {% if item.tanggal_kembali %}
+                <span class="badge text-bg-success">Dikembalikan</span>
+              {% elif item.tanggal_jatuh_tempo < hari_ini %}
+                <span class="badge text-bg-danger">Terlambat</span>
+              {% else %}
+                <span class="badge text-bg-warning">Dipinjam</span>
+              {% endif %}
+            </td>
+            <td>Rp {{ item.denda|floatformat:0 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="6">Belum ada riwayat peminjaman.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="sip-card p-3 p-lg-4 mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 mb-0">Reservasi Saya</h2>
+    <a class="btn btn-sm btn-outline-success" href="{% url 'cari_buku' %}">Cari Buku</a>
+  </div>
+  <div class="d-grid gap-3">
+    {% for item in reservasi %}
+      <article class="border-bottom pb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="fw-semibold">{{ item.id_buku.judul }}</div>
+          <div class="small text-secondary">Dipesan {{ item.requested_at|date:"d M Y H:i" }}</div>
+          {% if item.status == 'menunggu' %}<div class="small text-secondary">Antrean ke-{{ item.posisi_antrean }}</div>{% endif %}
+          {% if item.pickup_deadline %}<div class="small text-secondary">Batas pengambilan {{ item.pickup_deadline|date:"d M Y" }}</div>{% endif %}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          {% if item.status == 'menunggu' %}
+            <span class="badge text-bg-warning">Menunggu buku</span>
+          {% elif item.status == 'siap_diambil' %}
+            <span class="badge text-bg-info">Siap diambil</span>
+          {% elif item.status == 'selesai' %}
+            <span class="badge text-bg-success">Selesai</span>
+          {% elif item.status == 'kedaluwarsa' %}
+            <span class="badge text-bg-secondary">Kedaluwarsa</span>
+          {% else %}
+            <span class="badge text-bg-secondary">Dibatalkan</span>
+          {% endif %}
+          {% if item.status == 'menunggu' or item.status == 'siap_diambil' %}
+            <form method="post" action="{% url 'batalkan_reservasi' item.id_reservasi %}">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Batalkan</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <p class="text-secondary mb-0">Belum ada reservasi.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

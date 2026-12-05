@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Laporan Operasional | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <span class="brand-mark fw-semibold small text-uppercase">Layanan Sirkulasi</span>
+    <h1 class="h2 mt-1 mb-1">Laporan Operasional</h1>
+    <p class="text-secondary mb-0">Ringkasan layanan peminjaman, pengembalian, dan keterlambatan.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <form method="get" class="d-flex gap-2">
+      <label class="visually-hidden" for="report-period">Periode laporan</label>
+      <select class="form-select" id="report-period" name="periode">
+        <option value="hari_ini" {% if periode == 'hari_ini' %}selected{% endif %}>Hari ini</option>
+        <option value="7_hari" {% if periode == '7_hari' %}selected{% endif %}>7 hari terakhir</option>
+        <option value="bulan_ini" {% if periode == 'bulan_ini' %}selected{% endif %}>Bulan ini</option>
+      </select>
+      <button class="btn btn-outline-success" type="submit">Terapkan</button>
+    </form>
+    <button class="btn btn-outline-secondary" type="button" onclick="window.print()">Cetak</button>
+  </div>
+</header>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><section class="sip-card p-3 h-100"><div class="small text-secondary">Peminjaman</div><div class="h3 mt-2 mb-0">{{ jumlah_peminjaman }}</div></section></div>
+  <div class="col-6 col-xl-3"><section class="sip-card p-3 h-100"><div class="small text-secondary">Pengembalian</div><div class="h3 mt-2 mb-0">{{ jumlah_pengembalian }}</div></section></div>
+  <div class="col-6 col-xl-3"><section class="sip-card p-3 h-100"><div class="small text-secondary">Buku terlambat</div><div class="h3 mt-2 mb-0">{{ jumlah_terlambat }}</div></section></div>
+  <div class="col-6 col-xl-3"><section class="sip-card p-3 h-100"><div class="small text-secondary">Denda tercatat</div><div class="h3 mt-2 mb-0">Rp {{ denda_tercatat|floatformat:0 }}</div></section></div>
+</div>
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <section class="sip-card p-3 p-lg-4 h-100">
+      <h2 class="h5 mb-3">Peminjaman terlambat</h2>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Anggota</th><th>Buku</th><th>Jatuh tempo</th><th>Hari</th><th>Perkiraan denda</th></tr></thead>
+          <tbody>
+            {% for item in terlambat %}
+              <tr>
+                <td>{{ item.id_anggota.nama }}<span class="d-block small text-secondary">{{ item.id_anggota.kode_anggota }}</span></td>
+                <td>{{ item.id_buku.judul }}</td>
+                <td>{{ item.tanggal_jatuh_tempo|date:"d M Y" }}</td>
+                <td>{{ item.hari_terlambat }}</td>
+                <td>Rp {{ item.perkiraan_denda }}</td>
+              </tr>
+            {% empty %}
+              <tr><td class="text-center text-secondary py-4" colspan="5">Tidak ada pinjaman yang terlambat.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-xl-5">
+    <section class="sip-card p-3 p-lg-4 h-100">
+      <h2 class="h5 mb-3">Transaksi terbaru</h2>
+      <div class="d-grid gap-3">
+        {% for item in transaksi_terbaru %}
+          <div class="border-bottom pb-3">
+            <div class="d-flex justify-content-between gap-2">
+              <span class="fw-semibold">{{ item.id_buku.judul }}</span>
+              {% if item.tanggal_kembali %}<span class="badge text-bg-success">Kembali</span>{% else %}<span class="badge text-bg-warning">Dipinjam</span>{% endif %}
+            </div>
+            <div class="small text-secondary">{{ item.id_anggota.nama }} · {{ item.tanggal_pinjam|date:"d M Y" }}</div>
+          </div>
+        {% empty %}
+          <p class="text-secondary mb-0">Belum ada transaksi pada periode ini.</p>
+        {% endfor %}
+      </div>
+      <a class="btn btn-outline-success mt-3" href="{% url 'kelola_transaksi' %}">Kelola transaksi</a>
+    </section>
+  </div>
+</div>
+{% endblock %}

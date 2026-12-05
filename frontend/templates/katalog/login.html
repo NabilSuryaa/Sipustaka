@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Masuk | SIPUSTAKA{% endblock %}
+{% block extra_head %}
+<style>
+  .login-layout { min-height: 100vh; }
+  .login-promo {
+    position: relative;
+    overflow: hidden;
+    min-height: 100vh;
+    background:
+      radial-gradient(35rem circle at 10% 12%, rgba(122, 185, 41, .5), transparent 58%),
+      linear-gradient(145deg, #00856A 0%, #006B54 48%, #004B3D 100%);
+    color: #fff;
+  }
+  .login-promo::before {
+    position: absolute;
+    right: -9rem;
+    bottom: -14rem;
+    width: 31rem;
+    height: 34rem;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 50% 50% 0 0;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(232, 185, 35, .18));
+    content: "";
+    pointer-events: none;
+  }
+  .login-promo::after {
+    position: absolute;
+    right: -5rem;
+    bottom: -9rem;
+    width: 23rem;
+    height: 29rem;
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 12rem 12rem 0 0;
+    box-shadow: 0 0 0 2rem rgba(255, 255, 255, .035);
+    content: "";
+    pointer-events: none;
+  }
+  .login-promo > * { position: relative; z-index: 1; }
+  .login-promo .accent { color: var(--sip-gold); }
+  .login-auth-panel {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #E5F4ED 0%, #F5F7E8 100%);
+  }
+  .login-card { max-width: 440px; margin: auto; }
+  .login-card.card { border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 14px 36px rgba(31, 59, 48, .12); }
+  .feature-dot { color: var(--sip-gold); font-size: 1.25rem; line-height: 1; }
+  @media (max-width: 767.98px) {
+    .login-layout, .login-promo, .login-auth-panel { min-height: auto; }
+    .login-promo { min-height: 275px; }
+    .login-promo .mb-5 { margin-bottom: 1.5rem !important; }
+    .login-promo ul { display: none; }
+    .login-promo::before { width: 15rem; height: 17rem; right: -7rem; bottom: -9rem; }
+    .login-promo::after { width: 12rem; height: 14rem; right: -5rem; bottom: -9rem; }
+    .login-promo h1 { max-width: 22rem; }
+    .login-auth-panel { padding: 1.25rem !important; }
+  }
+</style>
+{% endblock %}
+{% block guest_header %}{% endblock %}
+{% block main_class %}p-0{% endblock %}
+{% block content %}
+<div class="row g-0 align-items-stretch login-layout">
+  <section class="col-md-6 d-flex">
+    <div class="login-promo w-100 p-4 p-lg-5 d-flex flex-column justify-content-center">
+      <div class="d-flex align-items-center gap-3 mb-5">
+        <span class="sip-brand-mark" aria-hidden="true">S</span>
+        <span><strong class="d-block">SIPUSTAKA</strong><small>Perpustakaan UIN K.H. Abdurrahman Wahid</small></span>
+      </div>
+      <h1 class="display-6 fw-semibold mb-3">Temukan buku berikutnya yang <span class="accent">tepat untukmu</span></h1>
+      <p class="mb-4 text-white-50">Cari buku dan cek ketersediaan tanpa antre di meja layanan.</p>
+      <ul class="list-unstyled mb-0">
+        <li class="d-flex gap-3 mb-3"><span class="feature-dot" aria-hidden="true">●</span><span>Rekomendasi buku dari riwayat pinjam dan aktivitasmu.</span></li>
+        <li class="d-flex gap-3 mb-3"><span class="feature-dot" aria-hidden="true">●</span><span>Pengingat jatuh tempo dan kabar reservasi langsung ke akunmu.</span></li>
+        <li class="d-flex gap-3"><span class="feature-dot" aria-hidden="true">●</span><span>Program Studi Sains Data, Fakultas Sains dan Teknologi.</span></li>
+      </ul>
+    </div>
+  </section>
+  <section class="col-md-6 login-auth-panel d-flex align-items-center justify-content-center p-3 p-lg-5">
+    <div class="card login-card w-100 p-4 p-lg-5">
+      <div class="mb-4">
+        <span class="brand-mark fw-semibold small text-uppercase">Perpustakaan Digital</span>
+        <h2 class="h3 mt-2 mb-1">Masuk ke akun</h2>
+        <p class="text-secondary mb-0">Gunakan username dan kata sandi akunmu.</p>
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-medium" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}
+              <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        {% if error_message %}
+          <div class="alert alert-danger py-2 mb-0" role="alert">{{ error_message }}</div>
+        {% endif %}
+        <button type="submit" class="btn btn-sip w-100 py-2 mt-2">Masuk</button>
+      </form>
+      <div class="d-flex justify-content-between align-items-center gap-3 mt-3 small">
+        <a href="{% url 'password_reset_request' %}">Lupa kata sandi?</a>
+        <a href="{% url 'daftar_anggota' %}">Daftar akun</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

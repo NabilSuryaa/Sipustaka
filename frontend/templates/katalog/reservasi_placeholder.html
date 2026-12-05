@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Reservasi Buku | SIPUSTAKA{% endblock %}
+{% block content %}
+<section class="card border-0 shadow-sm mx-auto p-4 p-lg-5" style="max-width: 640px;">
+  {% if is_available %}
+    <h1 class="h3">Reservasi belum dapat dilakukan</h1>
+    <p class="text-secondary">Reservasi hanya tersedia saat buku sedang dipinjam.</p>
+  {% else %}
+    <h1 class="h3">Permintaan reservasi belum tersedia</h1>
+    <p class="text-secondary">Fitur reservasi untuk “{{ buku.judul }}” akan segera tersedia.</p>
+  {% endif %}
+  <a class="btn btn-sip align-self-start px-4" href="{% url 'detail_buku' buku.id_buku %}">Kembali ke detail buku</a>
+</section>
+{% endblock %}

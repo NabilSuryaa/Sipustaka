@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ buku.judul }} | SIPUSTAKA{% endblock %}
+{% block extra_head %}
+<style>
+  .detail-label { color: #52665f; }
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="{% url 'cari_buku' %}" class="link-success">Kembali ke pencarian</a></p>
+<article class="card border-0 shadow-sm p-3 p-lg-5">
+  <div class="row g-4 g-lg-5">
+    <div class="col-12 col-md-4">
+      {% include "katalog/partials/book_cover.html" with buku=buku cover_class="detail-cover-frame" %}
+    </div>
+    <div class="col-12 col-md-8">
+      <span class="brand-mark fw-semibold small text-uppercase">Detail koleksi</span>
+      <h1 class="h2 mt-2">{{ buku.judul }}</h1>
+      {% if reservasi_aktif.status == 'siap_diambil' %}
+        <span class="badge text-bg-info mb-3">Siap diambil</span>
+      {% elif buku.jumlah_tersedia > 0 %}
+        <span class="badge text-bg-success mb-3">Tersedia</span>
+      {% elif jumlah_reservasi %}
+        <span class="badge text-bg-warning mb-3">Dipesan</span>
+      {% else %}
+        <span class="badge text-bg-secondary mb-3">Dipinjam</span>
+      {% endif %}
+      <dl class="row">
+        <dt class="col-sm-4 detail-label">Penulis</dt><dd class="col-sm-8">{{ buku.penulis|default:"-" }}</dd>
+        <dt class="col-sm-4 detail-label">Kategori</dt><dd class="col-sm-8">{{ buku.kategori|default:"-" }}</dd>
+        <dt class="col-sm-4 detail-label">Kode buku</dt><dd class="col-sm-8">{{ buku.kode_buku|default:"-" }}</dd>
+        <dt class="col-sm-4 detail-label">ISBN</dt><dd class="col-sm-8">{{ buku.isbn|default:"-" }}</dd>
+        <dt class="col-sm-4 detail-label">Tahun terbit</dt><dd class="col-sm-8">{{ buku.year_published|default:"-" }}</dd>
+        {% if buku.section %}
+          <dt class="col-sm-4 detail-label">Bagian</dt><dd class="col-sm-8">{{ buku.section }}</dd>
+        {% endif %}
+        {% if buku.lokasi_rak %}
+          <dt class="col-sm-4 detail-label">Lokasi rak</dt><dd class="col-sm-8">{{ buku.lokasi_rak }}</dd>
+        {% endif %}
+        <dt class="col-sm-4 detail-label">Eksemplar tersedia</dt>
+        <dd class="col-sm-8">{{ buku.jumlah_tersedia }} dari {{ buku.jumlah_total }}</dd>
+        {% if jumlah_reservasi %}
+          <dt class="col-sm-4 detail-label">Antrean reservasi</dt><dd class="col-sm-8">{{ jumlah_reservasi }} orang</dd>
+        {% endif %}
+      </dl>
+      {% if perkiraan_kembali %}
+        <p class="text-secondary">Perkiraan tersedia kembali: {{ perkiraan_kembali|date:"d M Y" }}.</p>
+      {% endif %}
+      {% if buku.deskripsi %}
+        <h2 class="h5 mt-4">Deskripsi</h2>
+        <p>{{ buku.deskripsi|linebreaksbr }}</p>
+      {% endif %}
+      {% if buku.subjects %}
+        <h2 class="h5 mt-4">Subjek</h2>
+        <p>{{ buku.subjects|linebreaksbr }}</p>
+      {% endif %}
+      <div class="mt-4">
+        {% if reservasi_aktif %}
+          <div class="alert alert-info" role="status">
+            {% if reservasi_aktif.status == 'siap_diambil' %}
+              Buku reservasimu sudah siap diambil{% if reservasi_aktif.pickup_deadline %} sebelum {{ reservasi_aktif.pickup_deadline|date:"d M Y" }}{% endif %}.
+            {% else %}
+              Reservasimu berada pada antrean ke-{{ posisi_antrean }}.
+            {% endif %}
+          </div>
+        {% elif buku.jumlah_tersedia == 0 %}
+          <form method="post" action="{% url 'reservasi_buku' buku.id_buku %}">
+            {% csrf_token %}
+            <button class="btn btn-sip px-4" type="submit">Reservasi buku ini</button>
+          </form>
+        {% else %}
+          <button class="btn btn-secondary px-4" type="button" disabled aria-disabled="true">Reservasi hanya saat buku dipinjam</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</article>
+{% endblock %}

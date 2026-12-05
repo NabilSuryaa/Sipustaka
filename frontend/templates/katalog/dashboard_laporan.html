@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Laporan & Statistik | SIPUSTAKA{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Header -->
+    <div class="glass-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h4 class="fw-bold mb-1" style="color: var(--emerald-dark);">
+                <i class="bi bi-bar-chart-line-fill me-2"></i>Laporan & Statistik Perpustakaan
+            </h4>
+            <p class="text-muted small mb-0">Ringkasan sirkulasi, tren peminjaman buku, dan ekspor laporan berkala</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button onclick="window.print()" class="btn btn-outline-secondary rounded-3">
+                <i class="bi bi-printer me-1"></i> Cetak PDF
+            </button>
+            <a href="{% url 'ekspor_laporan_csv' %}" class="btn btn-emerald px-3">
+                <i class="bi bi-download me-1"></i> Ekspor CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- Kartu KPI -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="glass-card p-3 d-flex align-items-center gap-3">
+                <div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-journal-bookmark-fill"></i></div>
+                <div>
+                    <div class="small text-muted">Total Judul / Eksemplar</div>
+                    <h5 class="fw-bold mb-0">{{ total_judul_buku }} <span class="small fw-normal text-muted">({{ total_eksemplar }} eks)</span></h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card p-3 d-flex align-items-center gap-3">
+                <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-people-fill"></i></div>
+                <div>
+                    <div class="small text-muted">Anggota Aktif</div>
+                    <h5 class="fw-bold mb-0">{{ total_anggota_aktif }} Orang</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card p-3 d-flex align-items-center gap-3">
+                <div class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-arrow-left-right"></i></div>
+                <div>
+                    <div class="small text-muted">Sedang Dipinjam</div>
+                    <h5 class="fw-bold mb-0">{{ total_dipinjam }} Buku</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card p-3 d-flex align-items-center gap-3">
+                <div class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-cash-coin"></i></div>
+                <div>
+                    <div class="small text-muted">Total Akumulasi Denda</div>
+                    <h5 class="fw-bold mb-0">Rp {{ total_denda|floatformat:0 }}</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafik Visualisasi -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="glass-card p-4 h-100">
+                <h6 class="fw-bold mb-3" style="color: var(--emerald-dark);">Top 5 Buku Paling Populer (Frekuensi Peminjaman)</h6>
+                <canvas id="chartPopuler" height="140"></canvas>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="glass-card p-4 h-100">
+                <h6 class="fw-bold mb-3" style="color: var(--emerald-dark);">Sebaran Koleksi Berdasarkan Kategori</h6>
+                <canvas id="chartKategori" height="190"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <section class="glass-card p-4 mb-4">
+        <h2 class="h5 fw-bold mb-1">Aktivitas anggota</h2>
+        <p class="small text-muted mb-3">Ringkasan penggunaan katalog dan rekomendasi berdasarkan log sistem.</p>
+        <div class="row g-3">
+            <div class="col-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><div class="small text-muted">Pencarian buku</div><div class="h4 mb-0 mt-2">{{ aktivitas_pencarian }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><div class="small text-muted">Detail buku dilihat</div><div class="h4 mb-0 mt-2">{{ aktivitas_detail }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><div class="small text-muted">Rekomendasi dibuka</div><div class="h4 mb-0 mt-2">{{ aktivitas_rekomendasi }}</div></div></div>
+            <div class="col-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><div class="small text-muted">Reservasi tercatat</div><div class="h4 mb-0 mt-2">{{ total_reservasi }}</div></div></div>
+        </div>
+    </section>
+
+    <!-- Tabel Buku Terpopuler -->
+    <div class="glass-card p-4">
+        <h6 class="fw-bold mb-3" style="color: var(--emerald-dark);">Peringkat Koleksi Paling Banyak Diminati</h6>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Peringkat</th>
+                        <th>Judul Buku</th>
+                        <th>Penulis</th>
+                        <th>Kategori</th>
+                        <th class="text-center">Total Dipinjam</th>
+                        <th class="text-center">Sisa Stok</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in buku_populer %}
+                    <tr>
+                        <td><span class="badge bg-success">#{{ forloop.counter }}</span></td>
+                        <td class="fw-semibold">{{ b.judul }}</td>
+                        <td>{{ b.penulis|default:"-" }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ b.kategori|default:"-" }}</span></td>
+                        <td class="text-center fw-bold text-success">{{ b.times_borrowed }}x</td>
+                        <td class="text-center">{{ b.jumlah_tersedia }} / {{ b.jumlah_total }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-3 text-muted">Belum ada data statistik buku.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    const labelPopuler = JSON.parse('{{ label_populer_json|escapejs }}');
+    const dataPopuler = JSON.parse('{{ data_populer_json|escapejs }}');
+    const labelKategori = JSON.parse('{{ label_kategori_json|escapejs }}');
+    const dataKategori = JSON.parse('{{ data_kategori_json|escapejs }}');
+
+    new Chart(document.getElementById('chartPopuler'), {
+        type: 'bar',
+        data: {
+            labels: labelPopuler,
+            datasets: [{
+                label: 'Jumlah Dipinjam',
+                data: dataPopuler,
+                backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                borderColor: '#0F766E',
+                borderWidth: 1,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+
+    new Chart(document.getElementById('chartKategori'), {
+        type: 'doughnut',
+        data: {
+            labels: labelKategori,
+            datasets: [{
+                data: dataKategori,
+                backgroundColor: ['#064E3B', '#0F766E', '#10B981', '#34D399', '#6EE7B7', '#0284C7', '#94A3B8']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+</script>
+{% endblock %}

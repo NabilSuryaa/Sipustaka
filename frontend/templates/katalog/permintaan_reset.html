@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Permintaan Reset Kata Sandi | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Administrasi Akun</span>
+  <h1 class="h2 mt-1 mb-1">Permintaan Reset Kata Sandi</h1>
+  <p class="text-secondary mb-0">Tinjau dan tandai permintaan bantuan akun yang sudah ditangani.</p>
+</header>
+<form method="get" class="sip-card p-3 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-7">
+      <label class="form-label" for="reset-search">Cari identitas akun</label>
+      <input class="form-control" id="reset-search" name="q" value="{{ query }}" placeholder="NIM/NIP, email, atau username">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="reset-status">Status</label>
+      <select class="form-select" id="reset-status" name="status">
+        <option value="">Semua</option>
+        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Menunggu</option>
+        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Diproses</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sip" type="submit">Terapkan</button></div>
+  </div>
+</form>
+<section class="sip-card p-3 p-lg-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Identitas akun</th><th>Waktu permintaan</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td>{{ item.identifier }}</td>
+            <td>{{ item.requested_at|date:"d M Y H:i" }}</td>
+            <td>
+              {% if item.status == 'pending' %}
+                <span class="badge text-bg-warning">Menunggu</span>
+              {% else %}
+                <span class="badge text-bg-success">Diproses</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if item.status == 'pending' %}
+                <form method="post" action="{% url 'tandai_reset_diproses' item.id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-success" type="submit">Tandai diproses</button>
+                </form>
+              {% else %}
+                <span class="small text-secondary">Selesai</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="4">Belum ada permintaan reset kata sandi.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman permintaan reset">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

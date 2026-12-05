@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Notifikasi | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Pusat Informasi</span>
+  <h1 class="h2 mt-1 mb-1">Notifikasi</h1>
+  <p class="text-secondary mb-0">Pengingat jatuh tempo dan informasi pinjamanmu.</p>
+</header>
+<div class="d-grid gap-3">
+  {% for reservasi in reservasi_siap %}
+    <article class="sip-card p-3 p-lg-4">
+      <span class="badge text-bg-info mb-2">Reservasi siap diambil</span>
+      <h2 class="h5">{{ reservasi.id_buku.judul }}</h2>
+      <p class="text-secondary mb-0">Silakan ambil buku di meja layanan{% if reservasi.pickup_deadline %} sebelum {{ reservasi.pickup_deadline|date:"d M Y" }}{% endif %}.</p>
+    </article>
+  {% endfor %}
+  {% for item in pinjaman %}
+    <article class="sip-card p-3 p-lg-4">
+      {% if item.tanggal_jatuh_tempo < hari_ini %}
+        <span class="badge text-bg-danger mb-2">Terlambat</span>
+        <h2 class="h5">Buku perlu segera dikembalikan</h2>
+        <p class="text-secondary mb-1">{{ item.id_buku.judul }} melewati batas pengembalian {{ item.tanggal_jatuh_tempo|date:"d M Y" }}.</p>
+        <p class="small text-secondary mb-0">Denda keterlambatan mengikuti ketentuan perpustakaan.</p>
+      {% else %}
+        <span class="badge text-bg-warning mb-2">Pengingat jatuh tempo</span>
+        <h2 class="h5">Jatuh tempo {{ item.tanggal_jatuh_tempo|date:"d M Y" }}</h2>
+        <p class="text-secondary mb-0">{{ item.id_buku.judul }} perlu dikembalikan sebelum atau pada tanggal tersebut.</p>
+      {% endif %}
+    </article>
+  {% endfor %}
+  {% if not pinjaman and not reservasi_siap %}
+    <section class="sip-card p-5 text-center">
+      <h2 class="h5">Tidak ada pengingat aktif</h2>
+      <p class="text-secondary mb-0">Kami akan menampilkan pemberitahuan pinjaman di sini.</p>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Konfigurasi Sistem | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Administrasi Sistem</span>
+  <h1 class="h2 mt-1 mb-1">Konfigurasi Sistem</h1>
+  <p class="text-secondary mb-0">Atur kebijakan layanan yang berlaku untuk transaksi berikutnya.</p>
+</header>
+<form method="post" class="d-grid gap-4">
+  {% csrf_token %}
+  <section class="sip-card p-3 p-lg-4">
+    <h2 class="h5 mb-3">Aturan peminjaman</h2>
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="loan-days">Lama pinjam (hari)</label><input class="form-control" id="loan-days" type="number" min="1" max="365" name="lama_pinjam_hari" value="{{ konfigurasi.lama_pinjam_hari }}" required></div>
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="max-books">Maksimal buku per anggota</label><input class="form-control" id="max-books" type="number" min="1" max="30" name="maksimal_buku_per_anggota" value="{{ konfigurasi.maksimal_buku_per_anggota }}" required></div>
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="reservation-days">Batas reservasi diambil (hari)</label><input class="form-control" id="reservation-days" type="number" min="1" max="30" name="batas_reservasi_diambil_hari" value="{{ konfigurasi.batas_reservasi_diambil_hari }}" required></div>
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="fine-day">Denda keterlambatan per hari (Rp)</label><input class="form-control" id="fine-day" type="number" min="0" max="1000000" name="denda_per_hari" value="{{ konfigurasi.denda_per_hari }}" required></div>
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="fine-cap">Batas denda per buku (Rp)</label><input class="form-control" id="fine-cap" type="number" min="0" max="10000000" name="batas_denda_per_buku" value="{{ konfigurasi.batas_denda_per_buku }}" required></div>
+      <div class="col-sm-6 col-lg-4"><label class="form-label" for="reminder-days">Pengingat sebelum jatuh tempo (hari)</label><input class="form-control" id="reminder-days" type="number" min="0" max="30" name="pengingat_sebelum_jatuh_tempo_hari" value="{{ konfigurasi.pengingat_sebelum_jatuh_tempo_hari }}" required></div>
+    </div>
+  </section>
+  <section class="sip-card p-3 p-lg-4">
+    <h2 class="h5 mb-3">Notifikasi</h2>
+    <div class="form-check mb-3"><input class="form-check-input" id="app-notification" type="checkbox" name="notifikasi_dalam_aplikasi" {% if konfigurasi.notifikasi_dalam_aplikasi %}checked{% endif %}><label class="form-check-label" for="app-notification">Kirim notifikasi di dalam aplikasi</label></div>
+    <div class="form-check mb-3"><input class="form-check-input" id="email-reminder" type="checkbox" name="email_pengingat" {% if konfigurasi.email_pengingat %}checked{% endif %}><label class="form-check-label" for="email-reminder">Kirim email pengingat</label></div>
+    <div class="form-check"><input class="form-check-input" id="reservation-notification" type="checkbox" name="notifikasi_reservasi" {% if konfigurasi.notifikasi_reservasi %}checked{% endif %}><label class="form-check-label" for="reservation-notification">Beri tahu anggota saat buku reservasi siap diambil</label></div>
+  </section>
+  <section class="sip-card p-3 p-lg-4">
+    <h2 class="h5 mb-3">Rekomendasi buku</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6"><label class="form-label" for="recommendation-count">Jumlah rekomendasi</label><input class="form-control" id="recommendation-count" type="number" min="1" max="20" name="jumlah_rekomendasi" value="{{ konfigurasi.jumlah_rekomendasi }}" required></div>
+      <div class="col-sm-6"><label class="form-label" for="min-history">Minimal riwayat peminjaman</label><input class="form-control" id="min-history" type="number" min="0" max="100" name="minimal_riwayat_pinjaman" value="{{ konfigurasi.minimal_riwayat_pinjaman }}" required></div>
+    </div>
+    <div class="form-check"><input class="form-check-input" id="popular-fallback" type="checkbox" name="populer_jika_riwayat_kurang" {% if konfigurasi.populer_jika_riwayat_kurang %}checked{% endif %}><label class="form-check-label" for="popular-fallback">Tampilkan buku populer jika riwayat belum cukup</label></div>
+  </section>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <p class="small text-secondary mb-0">Terakhir diubah {{ konfigurasi.updated_at|date:"d M Y H:i" }}{% if konfigurasi.updated_by %} oleh {{ konfigurasi.updated_by }}{% endif %}.</p>
+    <button class="btn btn-sip px-4" type="submit">Simpan konfigurasi</button>
+  </div>
+  <div class="alert alert-warning mb-0" role="note">Perubahan tarif dan lama pinjam berlaku untuk transaksi baru, tidak mengubah transaksi yang sudah tercatat.</div>
+</form>
+{% endblock %}
