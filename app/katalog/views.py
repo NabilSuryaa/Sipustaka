@@ -1,4 +1,4 @@
-import pandas as pd
+﻿import pandas as pd
 import csv
 import json
 from django.shortcuts import render, redirect, get_object_or_404
@@ -13,7 +13,7 @@ from .models import Buku, Users, Anggota, Peminjaman
 
 
 # ==========================================================
-# FR002 — KELOLA DATA BUKU (+ IMPOR CSV)
+# FR002 â€” KELOLA DATA BUKU (+ IMPOR CSV)
 # ==========================================================
 
 def kelola_buku(request):
@@ -143,7 +143,7 @@ def impor_buku_csv(request):
 
 
 # ==========================================================
-# FR004 — KELOLA DATA ANGGOTA
+# FR004 â€” KELOLA DATA ANGGOTA
 # ==========================================================
 
 def kelola_anggota(request):
@@ -222,7 +222,7 @@ def toggle_status_anggota(request, id_anggota):
     return redirect('kelola_anggota')
 
 # ==========================================================
-# FR010 — LAPORAN DAN STATISTIK
+# FR010 â€” LAPORAN DAN STATISTIK
 # ==========================================================
 
 def dashboard_laporan(request):
