@@ -13,7 +13,7 @@ def minat_utama(svc, id_anggota, k=2):
     """Kategori yang paling sering dipinjam anggota (maksimal k)."""
     dipinjam = _dipinjam(svc, id_anggota)
     kategori = svc.buku.loc[svc.buku["id_buku"].isin(dipinjam), "kategori"].dropna()
-    return kategori.value_counts().head(k),index.tolist()
+    return kategori.value_counts().head(k).index.tolist()
 
 def tambah_alasan(svc, id_anggota, hasil):
     """Tambah kolom 'alasan_judul': buku yang pernah dipinjam anggota dan paling mirip dengan tiap buku rekomendasi.

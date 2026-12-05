@@ -1,0 +1,48 @@
+@startuml
+title Sequence Diagram - FR009 Rekomendasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+
+actor Anggota
+participant "Halaman Rekomendasi\n(Browser)" as UI
+participant "View Django\nhalaman_rekomendasi" as View
+participant "RecommendationService" as Svc
+participant "Penjelasan\n(ml/penjelasan.py)" as Pen
+database "Data Buku & Riwayat\n(CSV / Database)" as Data
+
+Anggota -> UI : Buka halaman Rekomendasi
+UI -> View : GET /rekomendasi/{id_anggota}/
+
+View -> Svc : get_service()
+note right of Svc : Model dimuat sekali\n(TF-IDF dilatih saat pertama dipakai)
+Svc --> View : service siap
+
+View -> Svc : rekomendasi(id_anggota, n=5)
+Svc -> Data : Ambil riwayat peminjaman anggota
+Data --> Svc : daftar id_buku dipinjam
+
+alt Riwayat peminjaman ada
+    Svc -> Svc : Bentuk profil minat (rata-rata vektor TF-IDF)
+    Svc -> Svc : Hitung kemiripan cosine, buang buku yang sudah dipinjam
+    Svc --> View : N buku + skor kemiripan
+    View -> Pen : tambah_alasan(), minat_utama()
+    Pen --> View : alasan "Karena kamu meminjam ..." + minat utama
+else Riwayat belum ada (skenario A1)
+    Svc -> Svc : buku_populer(n)
+    Svc --> View : N buku populer + jumlah peminjaman
+end
+
+View -> Data : status_ketersediaan(daftar id_buku)
+Data --> View : Tersedia / Dipinjam (kosong bila belum tersedia)
+
+alt Berhasil dan ada buku
+    View --> UI : Halaman kartu buku (Kecocokan %, alasan, status)
+else Berhasil tetapi tidak ada buku
+    View --> UI : Pesan "Rekomendasi tidak ditemukan"
+else Terjadi kesalahan (exception)
+    View --> UI : Pesan "Gagal dimuat" (HTTP 503) + tombol Coba lagi
+end
+
+UI --> Anggota : Tampilkan hasil rekomendasi
+@enduml
