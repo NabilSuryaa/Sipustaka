@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Dashboard {{ role_label }} | SIPUSTAKA{% endblock %}
+{% block content %}
+{% if role_label == 'Anggota' %}
+  <section class="sip-dashboard-hero mb-4">
+    <div>
+      <span class="eyebrow fw-semibold small text-uppercase">Dashboard Anggota</span>
+      <h1 class="h2 mt-2 mb-2">Selamat datang, {{ anggota.nama|default:user.username }}</h1>
+      <p class="text-secondary mb-4">Temukan bacaan berikutnya, cek pinjaman, dan ikuti rekomendasi yang sesuai minatmu.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sip px-3" href="{% url 'cari_buku' %}"><i class="bi bi-search me-1" aria-hidden="true"></i>Jelajahi koleksi</a>
+        <a class="btn btn-outline-success px-3" href="{% url 'rekomendasi_buku' %}"><i class="bi bi-stars me-1" aria-hidden="true"></i>Rekomendasi untukmu</a>
+      </div>
+    </div>
+    <div class="sip-dashboard-mark d-none d-lg-grid" aria-hidden="true"><i class="bi bi-book-half"></i></div>
+  </section>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <section class="sip-card sip-kpi-card h-100">
+        <span class="kpi-icon bg-success-subtle text-success"><i class="bi bi-journal-bookmark-fill" aria-hidden="true"></i></span>
+        <div><div class="small text-secondary">Buku sedang dipinjam</div><div class="h3 fw-semibold mb-0 mt-1">{{ total_pinjaman_aktif }}</div></div>
+      </section>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+      <section class="sip-card sip-kpi-card h-100">
+        <span class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+        <div>
+          <div class="small text-secondary">Jatuh tempo terdekat</div>
+          {% if jatuh_tempo_terdekat %}
+            <div class="fw-semibold mt-1">{{ jatuh_tempo_terdekat.tanggal_jatuh_tempo|date:"d M Y" }}</div>
+            <div class="small text-secondary text-truncate">{{ jatuh_tempo_terdekat.id_buku.judul }}</div>
+          {% else %}
+            <div class="fw-semibold mt-1">Tidak ada pinjaman aktif</div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+      <section class="sip-card sip-kpi-card h-100">
+        <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
+        <div><div class="small text-secondary">Akumulasi denda</div><div class="h3 fw-semibold mb-0 mt-1">Rp {{ total_denda_anggota|floatformat:0 }}</div></div>
+      </section>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+      <section class="sip-card sip-kpi-card h-100">
+        <span class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-bookmark-check-fill" aria-hidden="true"></i></span>
+        <div><div class="small text-secondary">Reservasi aktif</div><div class="h3 fw-semibold mb-0 mt-1">{{ total_reservasi_aktif }}</div></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h2 class="h4 mb-1">Koleksi populer</h2>
+        <p class="small text-secondary mb-0">Buku yang paling sering dipinjam di perpustakaan.</p>
+      </div>
+      <a class="btn btn-sm btn-outline-success" href="{% url 'cari_buku' %}">Cari Buku</a>
+    </div>
+    <div class="row g-3">
+      {% for buku in buku_populer %}
+        <div class="col-6 col-md-4 col-xl-3">
+          <article class="sip-card h-100 overflow-hidden d-flex flex-column">
+            {% include "katalog/partials/book_cover.html" with buku=buku %}
+            <div class="p-3 d-flex flex-column flex-grow-1">
+              <div class="small text-secondary mb-2">{{ buku.kategori|default:"Koleksi umum" }}</div>
+              <h3 class="h6 fw-semibold sip-book-title">{{ buku.judul }}</h3>
+              <p class="small text-secondary mb-3">{{ buku.penulis|default:"Penulis tidak diketahui" }}</p>
+              {% if buku.jumlah_tersedia > 0 %}
+                <span class="badge text-bg-success align-self-start mb-3">Tersedia</span>
+              {% else %}
+                <span class="badge text-bg-secondary align-self-start mb-3">Dipinjam</span>
+              {% endif %}
+              <a class="btn btn-sm btn-outline-success mt-auto" href="{% url 'detail_buku' buku.id_buku %}">Lihat detail</a>
+            </div>
+          </article>
+        </div>
+      {% empty %}
+        <div class="col-12"><div class="sip-card p-4 text-secondary">Katalog belum memiliki data buku.</div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="sip-card p-3 p-lg-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 mb-0">Peminjaman aktif</h2>
+      <span class="small text-secondary">{{ total_pinjaman_aktif }} buku</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for item in peminjaman_aktif %}
+            <tr>
+              <td><span class="fw-semibold">{{ item.id_buku.judul }}</span><span class="d-block small text-secondary">{{ item.id_buku.penulis|default:"-" }}</span></td>
+              <td>{{ item.tanggal_pinjam|date:"d M Y" }}</td>
+              <td>{{ item.tanggal_jatuh_tempo|date:"d M Y" }}</td>
+              <td><span class="badge text-bg-success">Dipinjam</span></td>
+            </tr>
+          {% empty %}
+            <tr><td class="text-center text-secondary py-4" colspan="4">Belum ada pinjaman aktif.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% else %}
+  <section class="sip-dashboard-hero mb-4">
+    <div>
+      <span class="eyebrow fw-semibold small text-uppercase">Ringkasan Perpustakaan</span>
+      <h1 class="h2 mt-2 mb-2">Dashboard {{ role_label }}</h1>
+      <p class="text-secondary mb-0">Ringkasan koleksi dan aktivitas perpustakaan untuk membantu layanan tetap terpantau.</p>
+    </div>
+    <div class="sip-dashboard-mark d-none d-lg-grid" aria-hidden="true"><i class="bi bi-journal-richtext"></i></div>
+  </section>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><section class="sip-card sip-kpi-card h-100"><span class="kpi-icon bg-success-subtle text-success"><i class="bi bi-book-half" aria-hidden="true"></i></span><div><div class="small text-secondary">Judul buku</div><div class="h3 fw-semibold mt-1 mb-0">{{ total_judul_buku }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="sip-card sip-kpi-card h-100"><span class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-collection" aria-hidden="true"></i></span><div><div class="small text-secondary">Eksemplar</div><div class="h3 fw-semibold mt-1 mb-0">{{ total_eksemplar }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="sip-card sip-kpi-card h-100"><span class="kpi-icon bg-info-subtle text-info"><i class="bi bi-people-fill" aria-hidden="true"></i></span><div><div class="small text-secondary">Anggota aktif</div><div class="h3 fw-semibold mt-1 mb-0">{{ total_anggota_aktif }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="sip-card sip-kpi-card h-100"><span class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></span><div><div class="small text-secondary">Sedang dipinjam</div><div class="h3 fw-semibold mt-1 mb-0">{{ total_pinjaman_aktif }}</div></div></section></div>
+  </div>
+  {% if total_pinjaman_terlambat %}
+    <div class="alert alert-warning" role="status">{{ total_pinjaman_terlambat }} transaksi tercatat terlambat.</div>
+  {% endif %}
+  <div class="row g-3">
+    {% if role_label == 'Pustakawan' %}
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'kelola_buku' %}"><h2 class="h5">Kelola buku</h2><p class="text-secondary mb-0">Perbarui katalog dan ketersediaan koleksi.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'kelola_anggota' %}"><h2 class="h5">Kelola anggota</h2><p class="text-secondary mb-0">Cari anggota dan kelola status keanggotaan.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'kelola_reservasi' %}"><h2 class="h5">Kelola reservasi</h2><p class="text-secondary mb-0">Pantau antrean dan buku yang siap diambil.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'laporan_operasional' %}"><h2 class="h5">Laporan operasional</h2><p class="text-secondary mb-0">Pantau sirkulasi dan keterlambatan.</p></a></div>
+    {% elif role_label == 'Administrator' %}
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'dashboard_laporan' %}"><h2 class="h5">Laporan dan statistik</h2><p class="text-secondary mb-0">Lihat ringkasan koleksi dan sirkulasi.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'kelola_pengguna' %}"><h2 class="h5">Kelola pengguna</h2><p class="text-secondary mb-0">Tinjau akun dan peran pengguna.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'permintaan_reset' %}"><h2 class="h5">Permintaan bantuan akun</h2><p class="text-secondary mb-0">Tinjau permintaan reset kata sandi.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'konfigurasi_sistem' %}"><h2 class="h5">Konfigurasi sistem</h2><p class="text-secondary mb-0">Atur kebijakan layanan perpustakaan.</p></a></div>
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'log_aktivitas' %}"><h2 class="h5">Log aktivitas</h2><p class="text-secondary mb-0">Tinjau jejak tindakan di sistem.</p></a></div>
+    {% else %}
+      <div class="col-md-6"><a class="sip-card d-block h-100 p-4 text-decoration-none" href="{% url 'dashboard_laporan' %}"><h2 class="h5">Laporan dan statistik</h2><p class="text-secondary mb-0">Tinjau tren koleksi dan sirkulasi perpustakaan.</p></a></div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

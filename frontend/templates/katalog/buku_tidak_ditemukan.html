@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Buku Tidak Ditemukan | SIPUSTAKA{% endblock %}
+{% block content %}
+<section class="card border-0 shadow-sm text-center mx-auto p-4 p-lg-5" style="max-width: 640px;">
+  <h1 class="h3">Detail buku tidak dapat dimuat</h1>
+  <p class="text-secondary">Buku mungkin sudah tidak tersedia atau alamat yang dibuka tidak valid.</p>
+  <a class="btn btn-sip align-self-center px-4" href="{% url 'cari_buku' %}">Kembali ke pencarian</a>
+</section>
+{% endblock %}

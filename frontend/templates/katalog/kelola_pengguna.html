@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Kelola Pengguna | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Administrasi Akun</span>
+  <h1 class="h2 mt-1 mb-1">Kelola Pengguna</h1>
+  <p class="text-secondary mb-0">Tinjau identitas, peran, dan status keanggotaan akun.</p>
+</header>
+<section class="sip-card p-3 p-lg-4 mb-4" aria-labelledby="create-user-heading">
+  <div class="mb-3">
+    <h2 class="h5 mb-1" id="create-user-heading">Buat akun staf</h2>
+    <p class="small text-secondary mb-0">Buat username dan kata sandi untuk pustakawan atau pimpinan. Akun anggota dibuat melalui menu Kelola Anggota.</p>
+  </div>
+  <form method="post" class="row g-3 align-items-end">
+    {% csrf_token %}
+    {% for field in create_form %}
+      <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}
+          <div class="text-danger small mt-1" role="alert">{{ error }}</div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <div class="col-md-6 col-xl-3 d-grid">
+      <button class="btn btn-sip" type="submit"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Buat akun</button>
+    </div>
+  </form>
+</section>
+<form method="get" class="sip-card p-3 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-7">
+      <label class="form-label" for="user-search">Cari pengguna</label>
+      <input class="form-control" id="user-search" name="q" value="{{ query }}" placeholder="Username, nama, atau NIM/NIP">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="user-role">Peran</label>
+      <select class="form-select" id="user-role" name="role">
+        <option value="">Semua peran</option>
+        {% for role in roles %}
+          <option value="{{ role }}" {% if role_filter == role %}selected{% endif %}>{% if role == 'kepala_perpustakaan' %}Kepala Perpustakaan{% else %}{{ role|title }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sip" type="submit">Terapkan</button></div>
+  </div>
+</form>
+<section class="sip-card p-3 p-lg-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Pengguna</th><th>NIM / NIP</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Ubah peran</th></tr></thead>
+      <tbody>
+        {% for pengguna in page_obj %}
+          <tr>
+            <td><span class="fw-semibold">{{ pengguna.member_profile.nama|default:pengguna.username }}</span><span class="d-block small text-secondary">{{ pengguna.username }}</span></td>
+            <td>{{ pengguna.member_profile.kode_anggota|default:"-" }}</td>
+            <td>{% if pengguna.role == 'kepala_perpustakaan' %}Kepala Perpustakaan{% else %}{{ pengguna.role|title }}{% endif %}</td>
+            <td>
+              {% if pengguna.account_active %}
+                <span class="badge text-bg-success">Aktif</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Nonaktif</span>
+              {% endif %}
+            </td>
+            <td>{{ pengguna.last_login|date:"d M Y H:i"|default:"Belum pernah" }}</td>
+            <td>
+              <form method="post" action="{% url 'ubah_peran_pengguna' pengguna.id_user %}" class="d-flex gap-2">
+                {% csrf_token %}
+                <label class="visually-hidden" for="role{{ pengguna.id_user }}">Peran {{ pengguna.username }}</label>
+                <select class="form-select form-select-sm" id="role{{ pengguna.id_user }}" name="role">
+                  {% for role in roles %}
+                    <option value="{{ role }}" {% if pengguna.role == role %}selected{% endif %}>{% if role == 'kepala_perpustakaan' %}Kepala Perpustakaan{% else %}{{ role|title }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-outline-success" type="submit">Simpan</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="6">Pengguna tidak ditemukan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman pengguna">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;role={{ role_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;role={{ role_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

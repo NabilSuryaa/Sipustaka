@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Kelola Reservasi | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Antrean Buku</span>
+  <h1 class="h2 mt-1 mb-1">Kelola Reservasi</h1>
+  <p class="text-secondary mb-0">Pantau antrean dan siapkan buku untuk anggota yang memesan.</p>
+</header>
+<div class="row g-3 mb-4">
+  <div class="col-4"><section class="sip-card p-3 h-100"><div class="small text-secondary">Menunggu buku kembali</div><div class="h3 mt-2 mb-0">{{ jumlah_menunggu }}</div></section></div>
+  <div class="col-4"><section class="sip-card p-3 h-100"><div class="small text-secondary">Siap diambil</div><div class="h3 mt-2 mb-0">{{ jumlah_siap }}</div></section></div>
+  <div class="col-4"><section class="sip-card p-3 h-100"><div class="small text-secondary">Lewat batas ambil</div><div class="h3 mt-2 mb-0">{{ jumlah_kedaluwarsa }}</div></section></div>
+</div>
+<form method="get" class="sip-card p-3 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-8">
+      <label class="form-label" for="reservation-status">Status reservasi</label>
+      <select class="form-select" id="reservation-status" name="status">
+        <option value="">Semua</option>
+        <option value="menunggu" {% if status_filter == 'menunggu' %}selected{% endif %}>Menunggu buku kembali</option>
+        <option value="siap_diambil" {% if status_filter == 'siap_diambil' %}selected{% endif %}>Siap diambil</option>
+        <option value="selesai" {% if status_filter == 'selesai' %}selected{% endif %}>Selesai</option>
+        <option value="dibatalkan" {% if status_filter == 'dibatalkan' %}selected{% endif %}>Dibatalkan</option>
+        <option value="kedaluwarsa" {% if status_filter == 'kedaluwarsa' %}selected{% endif %}>Kedaluwarsa</option>
+      </select>
+    </div>
+    <div class="col-md-4 d-grid"><button class="btn btn-sip" type="submit">Terapkan</button></div>
+  </div>
+</form>
+<section class="sip-card p-3 p-lg-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Buku</th><th>Pemesan</th><th>Dipesan</th><th>Antrean</th><th>Batas ambil</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td>{{ item.id_buku.judul }}<span class="d-block small text-secondary">{{ item.id_buku.penulis|default:"-" }}</span></td>
+            <td>{{ item.id_anggota.nama }}<span class="d-block small text-secondary">{{ item.id_anggota.kode_anggota }}</span></td>
+            <td>{{ item.requested_at|date:"d M Y H:i" }}</td>
+            <td>{% if item.status == 'menunggu' %}Ke-{{ item.posisi_antrean }}{% else %}-{% endif %}</td>
+            <td>{{ item.pickup_deadline|date:"d M Y"|default:"-" }}</td>
+            <td>
+              {% if item.kedaluwarsa %}
+                <span class="badge text-bg-danger">Lewat batas ambil</span>
+              {% elif item.status == 'menunggu' %}
+                <span class="badge text-bg-warning">Menunggu buku</span>
+              {% elif item.status == 'siap_diambil' %}
+                <span class="badge text-bg-info">Siap diambil</span>
+              {% elif item.status == 'selesai' %}
+                <span class="badge text-bg-success">Selesai</span>
+              {% elif item.status == 'kedaluwarsa' %}
+                <span class="badge text-bg-secondary">Kedaluwarsa</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Dibatalkan</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if item.status == 'menunggu' or item.status == 'siap_diambil' %}
+                <form method="post" action="{% url 'batalkan_reservasi' item.id_reservasi %}">
+                  {% csrf_token %}
+                  {% if item.kedaluwarsa %}<input type="hidden" name="aksi" value="kedaluwarsa">{% endif %}
+                  <button class="btn btn-sm btn-outline-danger" type="submit">
+                    {% if item.kedaluwarsa %}Lewati antrean{% else %}Batalkan{% endif %}
+                  </button>
+                </form>
+              {% else %}<span class="small text-secondary">-</span>{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="7">Belum ada data reservasi.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman reservasi">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?status={{ status_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?status={{ status_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

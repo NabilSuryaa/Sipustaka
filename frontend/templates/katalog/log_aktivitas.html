@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Log Aktivitas | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <span class="brand-mark fw-semibold small text-uppercase">Audit Sistem</span>
+    <h1 class="h2 mt-1 mb-1">Log Aktivitas</h1>
+    <p class="text-secondary mb-0">Jejak tindakan penting untuk membantu administrasi sistem.</p>
+  </div>
+  <a class="btn btn-outline-success" href="{% url 'ekspor_log_aktivitas' %}?q={{ query|urlencode }}&amp;kategori={{ kategori_filter|urlencode }}">Ekspor CSV</a>
+</header>
+<form method="get" class="sip-card p-3 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-7"><label class="form-label" for="activity-query">Cari aktivitas</label><input class="form-control" id="activity-query" name="q" value="{{ query }}" placeholder="Pengguna, tindakan, atau detail"></div>
+    <div class="col-md-3">
+      <label class="form-label" for="activity-category">Kategori</label>
+      <select class="form-select" id="activity-category" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for kategori in kategori_list %}<option value="{{ kategori }}" {% if kategori_filter == kategori %}selected{% endif %}>{{ kategori }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sip" type="submit">Terapkan</button></div>
+  </div>
+</form>
+<section class="sip-card p-3 p-lg-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Waktu</th><th>Pengguna</th><th>Kategori</th><th>Tindakan</th><th>Detail</th><th>Alamat IP</th></tr></thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td class="text-nowrap">{{ item.created_at|date:"d M Y H:i" }}</td>
+            <td>{{ item.username|default:"Sistem" }}<span class="d-block small text-secondary">{{ item.role|default:"-"|title }}</span></td>
+            <td><span class="badge text-bg-light">{{ item.kategori }}</span></td>
+            <td>{{ item.tindakan }}</td>
+            <td class="small text-secondary">{{ item.detail|default:"-" }}</td>
+            <td class="small text-secondary">{{ item.ip_address|default:"-" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-5" colspan="6">Belum ada aktivitas yang tercatat.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman log aktivitas">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;kategori={{ kategori_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>{% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;kategori={{ kategori_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

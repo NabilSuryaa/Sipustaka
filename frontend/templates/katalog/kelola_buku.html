@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Kelola Buku | SIPUSTAKA{% endblock %}
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <span class="brand-mark fw-semibold small text-uppercase">Koleksi Perpustakaan</span>
+    <h1 class="h2 mt-1 mb-1">Kelola Buku</h1>
+    <p class="text-secondary mb-0">Tambah, perbarui, impor, dan pantau koleksi buku.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#importBookModal">Impor CSV</button>
+    <button class="btn btn-sip" type="button" data-bs-toggle="modal" data-bs-target="#addBookModal">Tambah Buku</button>
+  </div>
+</header>
+
+<form method="get" class="sip-card p-3 p-lg-4 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-12 col-md-7">
+      <label class="form-label" for="book-query">Cari koleksi</label>
+      <input class="form-control" id="book-query" name="q" value="{{ query }}" placeholder="Judul, penulis, kode, atau ISBN">
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label" for="book-category">Kategori</label>
+      <select class="form-select" id="book-category" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for kategori in kategori_unik %}
+          {% if kategori %}
+            <option value="{{ kategori }}" {% if kategori_filter == kategori %}selected{% endif %}>{{ kategori }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-grid">
+      <button class="btn btn-sip" type="submit">Terapkan</button>
+    </div>
+  </div>
+</form>
+
+<section class="sip-card p-3 p-lg-4">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h5 mb-0">Daftar koleksi</h2>
+    <span class="small text-secondary">{{ page_obj.paginator.count }} judul</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Buku</th>
+          <th scope="col">Kode / ISBN</th>
+          <th scope="col">Kategori</th>
+          <th scope="col">Tersedia</th>
+          <th scope="col" class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for buku in page_obj %}
+          <tr>
+            <td>
+              <span class="d-block fw-semibold">{{ buku.judul }}</span>
+              <span class="small text-secondary">{{ buku.penulis|default:"Penulis tidak diketahui" }}</span>
+            </td>
+            <td><span class="d-block">{{ buku.kode_buku|default:"-" }}</span><span class="small text-secondary">{{ buku.isbn|default:"-" }}</span></td>
+            <td>{{ buku.kategori|default:"-" }}</td>
+            <td>
+              {% if buku.jumlah_tersedia > 0 %}
+                <span class="badge text-bg-success">{{ buku.jumlah_tersedia }} / {{ buku.jumlah_total }}</span>
+              {% else %}
+                <span class="badge text-bg-secondary">0 / {{ buku.jumlah_total }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#editBook{{ buku.id_buku }}">Edit</button>
+              <form class="d-inline" method="post" action="{% url 'hapus_buku' buku.id_buku %}" onsubmit="return confirm('Hapus buku ini dari katalog?');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="py-5 text-center text-secondary" colspan="5">Buku tidak ditemukan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman daftar buku">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+          <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;kategori={{ kategori_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>
+        {% endif %}
+        <li class="page-item active" aria-current="page"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}
+          <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&amp;kategori={{ kategori_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</section>
+
+<div class="modal fade" id="addBookModal" tabindex="-1" aria-labelledby="addBookTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="{% url 'tambah_buku' %}">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="addBookTitle">Tambah Buku</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body row g-3">
+        <div class="col-md-6"><label class="form-label" for="new-title">Judul *</label><input class="form-control" id="new-title" name="judul" required></div>
+        <div class="col-md-6"><label class="form-label" for="new-author">Penulis</label><input class="form-control" id="new-author" name="penulis"></div>
+        <div class="col-md-4"><label class="form-label" for="new-code">Kode buku</label><input class="form-control" id="new-code" name="kode_buku"></div>
+        <div class="col-md-4"><label class="form-label" for="new-isbn">ISBN</label><input class="form-control" id="new-isbn" name="isbn"></div>
+        <div class="col-md-4"><label class="form-label" for="new-year">Tahun terbit</label><input class="form-control" id="new-year" name="year_published"></div>
+        <div class="col-md-6"><label class="form-label" for="new-category">Kategori</label><input class="form-control" id="new-category" name="kategori"></div>
+        <div class="col-md-6"><label class="form-label" for="new-section">Section</label><input class="form-control" id="new-section" name="section"></div>
+        <div class="col-md-6"><label class="form-label" for="new-location">Lokasi rak</label><input class="form-control" id="new-location" name="lokasi_rak"></div>
+        <div class="col-md-6"><label class="form-label" for="new-stock">Jumlah eksemplar</label><input class="form-control" id="new-stock" type="number" min="0" name="jumlah_total" value="5"></div>
+        <div class="col-12"><label class="form-label" for="new-subjects">Subjek</label><textarea class="form-control" id="new-subjects" name="subjects" rows="2"></textarea></div>
+        <div class="col-12"><label class="form-label" for="new-description">Deskripsi</label><textarea class="form-control" id="new-description" name="deskripsi" rows="3"></textarea></div>
+        <div class="col-12"><label class="form-label" for="new-thumbnail">Alamat sampul</label><input class="form-control" id="new-thumbnail" name="thumbnail" placeholder="URL atau path sampul"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Batal</button><button class="btn btn-sip" type="submit">Simpan Buku</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="importBookModal" tabindex="-1" aria-labelledby="importBookTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" enctype="multipart/form-data" action="{% url 'impor_buku_csv' %}">
+      {% csrf_token %}
+      <div class="modal-header"><h2 class="modal-title h5" id="importBookTitle">Impor katalog CSV</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+      <div class="modal-body">
+        <label class="form-label" for="book-csv">Berkas CSV</label>
+        <input class="form-control" id="book-csv" type="file" name="file_csv" accept=".csv,text/csv" required>
+        <p class="small text-secondary mt-2 mb-0">Kolom wajib: judul, penulis, kategori, section, subjects.</p>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Batal</button><button class="btn btn-sip" type="submit">Impor</button></div>
+    </form>
+  </div>
+</div>
+
+{% for buku in page_obj %}
+  <div class="modal fade" id="editBook{{ buku.id_buku }}" tabindex="-1" aria-labelledby="editBookTitle{{ buku.id_buku }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form class="modal-content" method="post" action="{% url 'edit_buku' buku.id_buku %}">
+        {% csrf_token %}
+        <div class="modal-header"><h2 class="modal-title h5" id="editBookTitle{{ buku.id_buku }}">Edit Buku</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+        <div class="modal-body row g-3">
+          <div class="col-md-6"><label class="form-label" for="title{{ buku.id_buku }}">Judul *</label><input class="form-control" id="title{{ buku.id_buku }}" name="judul" value="{{ buku.judul }}" required></div>
+          <div class="col-md-6"><label class="form-label" for="author{{ buku.id_buku }}">Penulis</label><input class="form-control" id="author{{ buku.id_buku }}" name="penulis" value="{{ buku.penulis }}"></div>
+          <div class="col-md-4"><label class="form-label" for="code{{ buku.id_buku }}">Kode buku</label><input class="form-control" id="code{{ buku.id_buku }}" name="kode_buku" value="{{ buku.kode_buku|default:'' }}"></div>
+          <div class="col-md-4"><label class="form-label" for="isbn{{ buku.id_buku }}">ISBN</label><input class="form-control" id="isbn{{ buku.id_buku }}" name="isbn" value="{{ buku.isbn|default:'' }}"></div>
+          <div class="col-md-4"><label class="form-label" for="year{{ buku.id_buku }}">Tahun terbit</label><input class="form-control" id="year{{ buku.id_buku }}" name="year_published" value="{{ buku.year_published|default:'' }}"></div>
+          <div class="col-md-6"><label class="form-label" for="category{{ buku.id_buku }}">Kategori</label><input class="form-control" id="category{{ buku.id_buku }}" name="kategori" value="{{ buku.kategori|default:'' }}"></div>
+          <div class="col-md-6"><label class="form-label" for="section{{ buku.id_buku }}">Section</label><input class="form-control" id="section{{ buku.id_buku }}" name="section" value="{{ buku.section|default:'' }}"></div>
+          <div class="col-md-6"><label class="form-label" for="location{{ buku.id_buku }}">Lokasi rak</label><input class="form-control" id="location{{ buku.id_buku }}" name="lokasi_rak" value="{{ buku.lokasi_rak|default:'' }}"></div>
+          <div class="col-md-6"><label class="form-label" for="stock{{ buku.id_buku }}">Jumlah eksemplar</label><input class="form-control" id="stock{{ buku.id_buku }}" type="number" min="0" name="jumlah_total" value="{{ buku.jumlah_total }}"></div>
+          <div class="col-12"><label class="form-label" for="subjects{{ buku.id_buku }}">Subjek</label><textarea class="form-control" id="subjects{{ buku.id_buku }}" name="subjects" rows="2">{{ buku.subjects }}</textarea></div>
+          <div class="col-12"><label class="form-label" for="description{{ buku.id_buku }}">Deskripsi</label><textarea class="form-control" id="description{{ buku.id_buku }}" name="deskripsi" rows="3">{{ buku.deskripsi }}</textarea></div>
+          <div class="col-12"><label class="form-label" for="thumbnail{{ buku.id_buku }}">Alamat sampul</label><input class="form-control" id="thumbnail{{ buku.id_buku }}" name="thumbnail" value="{{ buku.thumbnail|default:'' }}"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Batal</button><button class="btn btn-sip" type="submit">Simpan Perubahan</button></div>
+      </form>
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Halaman Tidak Ditemukan | SIPUSTAKA{% endblock %}
+{% block content %}
+<section class="sip-card mx-auto my-5 p-4 p-lg-5 text-center" style="max-width:620px">
+  <span class="brand-mark fw-semibold small text-uppercase">Kesalahan 404</span>
+  <h1 class="h3 mt-2">Halaman tidak ditemukan</h1>
+  <p class="text-secondary mb-4">Alamat yang kamu buka tidak tersedia atau sudah dipindahkan.</p>
+  {% if user.is_authenticated %}
+    <a class="btn btn-sip" href="{% url 'dashboard' %}">Kembali ke dashboard</a>
+  {% else %}
+    <a class="btn btn-sip" href="{% url 'login' %}">Kembali ke halaman masuk</a>
+  {% endif %}
+</section>
+{% endblock %}

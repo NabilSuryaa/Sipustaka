@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Akses Ditolak | SIPUSTAKA{% endblock %}
+{% block content %}
+<section class="mx-auto my-5 text-center" style="max-width: 560px;">
+  <div class="card border-0 shadow-sm p-4">
+    <h1 class="h3">Akses tidak tersedia</h1>
+    <p class="mb-4">Peran akun Anda tidak memiliki izin untuk membuka halaman ini.</p>
+    <a class="btn btn-sip align-self-center px-4" href="{% url 'dashboard' %}">Kembali ke dashboard</a>
+  </div>
+</section>
+{% endblock %}

@@ -39,6 +39,11 @@ Anggota (Mahasiswa/Dosen), Pustakawan, Administrator, Kepala Perpustakaan, dan L
 | FR009 | Rekomendasi buku |
 | FR010 | Laporan dan statistik perpustakaan |
 
+Anggota dapat mengajukan peminjaman dari detail buku yang tersedia. Pustakawan
+mengonfirmasi permintaan di menu **Transaksi** setelah buku diserahkan; jumlah
+stok dan tanggal jatuh tempo baru diperbarui saat konfirmasi. Anggota dapat
+memantau atau membatalkan permintaan yang masih menunggu di **Pinjaman Saya**.
+
 ## Tech Stack
 
 - **Backend:** Python, Django
@@ -52,17 +57,49 @@ Anggota (Mahasiswa/Dosen), Pustakawan, Administrator, Kepala Perpustakaan, dan L
 
 ```
 Sipustaka/
-├── app/        kode aplikasi (project Django)
-├── database/   skema SQL, ERD, dataset
+├── backend/    project Django, katalog, dan model rekomendasi
+├── frontend/   template dan aset statis
+├── database/   dataset dan dokumentasi database
+├── legacy/     proyek SQLite lama, dipertahankan untuk kompatibilitas
 ├── design/     aset dan export desain Figma
 ├── docs/       diagram dan laporan
-├── ml/         model rekomendasi
+├── tests/      pengujian
+├── manage.py   entry point Django
 └── README.md
 ```
 
 ## Cara Menjalankan
 
-Bagian ini akan dilengkapi setelah project Django dibuat.
+Pasang dependensi dari root repo, siapkan MySQL, lalu jalankan migrasi dan impor:
+
+```powershell
+pip install -r backend/requirements.txt
+python manage.py migrate
+python manage.py import_library_data
+python manage.py runserver
+```
+
+Pastikan MySQL yang dikonfigurasi di `backend/sipustaka_project/settings.py` sudah aktif.
+Perintah impor aman dijalankan ulang: katalog, pengunjung, dan riwayat yang
+sudah dimasukkan akan diperbarui tanpa membuat duplikat. Baris katalog tanpa
+judul dilewati. Riwayat yang diimpor adalah data simulasi; riwayat tersebut
+disimpan terpisah dari transaksi peminjaman aktif.
+
+Dataset CSV tersimpan di `database/datasets/`. Template dan aset UI tersimpan
+di `frontend/`; proyek SQLite sebelumnya beserta database lokalnya tetap ada di
+`legacy/app/` dan tidak digunakan oleh entry point utama.
+
+Untuk deployment, atur `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`,
+`DJANGO_ALLOWED_HOSTS`, serta `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`,
+dan `DB_PORT` melalui environment. Jangan memakai kredensial bawaan lokal.
+Reset kata sandi anggota mengirim tautan sekali pakai melalui email. Untuk
+deployment, atur `EMAIL_BACKEND` ke
+`django.core.mail.backends.smtp.EmailBackend`, lalu konfigurasi `EMAIL_HOST`,
+`EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` atau
+`EMAIL_USE_SSL`, dan `DEFAULT_FROM_EMAIL` melalui environment. Pengembangan
+secara default menggunakan backend console; tautan reset akan terlihat di
+terminal. Akun impor tanpa akun login tertaut atau email tetap menunggu
+verifikasi petugas.
 
 ## Aturan Kerja Tim
 

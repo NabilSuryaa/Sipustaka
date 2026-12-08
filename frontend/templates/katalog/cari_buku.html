@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Cari Buku | SIPUSTAKA{% endblock %}
+{% block extra_head %}
+<style>
+  .book-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3rem; }
+  .pagination .page-link { color: var(--sip-green); }
+  .pagination .active .page-link { background: var(--sip-green); border-color: var(--sip-green); color: #fff; }
+</style>
+{% endblock %}
+{% block content %}
+<header class="mb-4">
+  <span class="brand-mark fw-semibold small text-uppercase">Koleksi Perpustakaan</span>
+  <h1 class="h2 mt-1">Cari Buku</h1>
+  <p class="text-secondary mb-0">Temukan koleksi dan periksa ketersediaannya.</p>
+</header>
+
+<form method="get" class="card border-0 shadow-sm p-3 p-lg-4 mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-12 col-lg-6">
+      <label class="form-label" for="book-query">Judul atau penulis</label>
+      <input class="form-control" id="book-query" name="q" type="search" value="{{ query }}" placeholder="Cari judul atau penulis">
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3">
+      <label class="form-label" for="book-category">Kategori</label>
+      <select class="form-select" id="book-category" name="kategori">
+        <option value="">Semua kategori</option>
+        {% for kategori in kategori_list %}
+          <option value="{{ kategori }}" {% if selected_kategori == kategori %}selected{% endif %}>{{ kategori }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-2">
+      <label class="form-label" for="book-status">Status</label>
+      <select class="form-select" id="book-status" name="status">
+        <option value="semua" {% if selected_status == 'semua' %}selected{% endif %}>Semua</option>
+        <option value="tersedia" {% if selected_status == 'tersedia' %}selected{% endif %}>Tersedia</option>
+        <option value="dipinjam" {% if selected_status == 'dipinjam' %}selected{% endif %}>Dipinjam</option>
+      </select>
+    </div>
+    <div class="col-12 col-lg-1 d-grid">
+      <button class="btn btn-sip" type="submit">Cari</button>
+    </div>
+  </div>
+</form>
+
+{% if page_obj.object_list %}
+  <div class="row g-3 g-lg-4">
+    {% for buku in page_obj %}
+      <div class="col-6 col-lg-3">
+        <article class="card h-100 border-0 shadow-sm overflow-hidden">
+          {% include "katalog/partials/book_cover.html" with buku=buku %}
+          <div class="card-body d-flex flex-column">
+            <h2 class="h6 fw-semibold book-title">{{ buku.judul }}</h2>
+            <p class="small text-secondary mb-2">{{ buku.penulis|default:"Penulis tidak diketahui" }}</p>
+            <p class="small mb-3">{{ buku.kategori|default:"Tanpa kategori" }}</p>
+            {% if buku.dipesan %}
+              <span class="badge text-bg-warning align-self-start mb-3">Dipesan</span>
+            {% elif buku.jumlah_tersedia > 0 %}
+              <span class="badge text-bg-success align-self-start mb-3">Tersedia</span>
+            {% else %}
+              <span class="badge text-bg-secondary align-self-start mb-3">Dipinjam</span>
+            {% endif %}
+            <a class="btn btn-outline-success btn-sm mt-auto" href="{% url 'detail_buku' buku.id_buku %}">Lihat detail</a>
+          </div>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Halaman hasil pencarian">
+      <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Sebelumnya</a>
+          </li>
+        {% endif %}
+        <li class="page-item active" aria-current="page">
+          <span class="page-link">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Berikutnya</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% else %}
+  <section class="card border-0 shadow-sm text-center p-4 p-lg-5">
+    <h2 class="h4">Buku tidak ditemukan</h2>
+    <p class="text-secondary">Coba ubah kata pencarian atau filter yang dipilih.</p>
+    <a class="btn btn-sip align-self-center px-4" href="{% url 'cari_buku' %}">Atur ulang pencarian</a>
+  </section>
+{% endif %}
+{% endblock %}
