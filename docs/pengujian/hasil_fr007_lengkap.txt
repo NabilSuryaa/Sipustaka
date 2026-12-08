@@ -1,0 +1,102 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Found 33 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, auth, contenttypes, katalog, reservasi, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying katalog.0001_initial... OK
+  Applying reservasi.0001_initial... OK
+  Applying sessions.0001_initial...test_r01_berhasil_saat_stok_nol (reservasi.tests.TestBuatReservasi.test_r01_berhasil_saat_stok_nol)
+UT-R01: stok 0 -> reservasi dibuat, status Menunggu, antrean 1. ... ok
+test_r02_ditolak_saat_stok_masih_ada (reservasi.tests.TestBuatReservasi.test_r02_ditolak_saat_stok_masih_ada)
+UT-R02: stok > 0 -> ReservasiError, tidak ada reservasi tersimpan. ... ok
+test_r03_ditolak_reservasi_ganda (reservasi.tests.TestBuatReservasi.test_r03_ditolak_reservasi_ganda)
+UT-R03: anggota yang sama mengantre dua kali untuk buku yang sama ditolak. ... ok
+test_r04_ditolak_anggota_tidak_aktif (reservasi.tests.TestBuatReservasi.test_r04_ditolak_anggota_tidak_aktif)
+UT-R04: anggota dengan status_aktif 0 ditolak. ... ok
+test_r05_ditolak_bila_sedang_meminjam_buku_itu (reservasi.tests.TestBuatReservasi.test_r05_ditolak_bila_sedang_meminjam_buku_itu)
+UT-R05: anggota yang sedang meminjam buku tersebut (status 'dipinjam', ... ok
+test_r06_nomor_antrean_berurutan (reservasi.tests.TestBuatReservasi.test_r06_nomor_antrean_berurutan)
+UT-R06: tiga anggota mengantre -> nomor antrean 1, 2, 3. ... ok
+test_r10_batal_saat_menunggu_menyusun_ulang_antrean (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r10_batal_saat_menunggu_menyusun_ulang_antrean)
+UT-R10: antrean 1 batal -> yang tadinya nomor 2 menjadi nomor 1. ... ok
+test_r11_batal_saat_siap_diambil_diberikan_ke_berikutnya (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r11_batal_saat_siap_diambil_diberikan_ke_berikutnya)
+UT-R11: reservasi Siap diambil dibatalkan, ada antrean -> berikutnya Siap diambil, ... ok
+test_r12_batal_saat_siap_diambil_tanpa_antrean_stok_kembali (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r12_batal_saat_siap_diambil_tanpa_antrean_stok_kembali)
+UT-R12: reservasi Siap diambil dibatalkan, tidak ada antrean -> stok jadi 1. ... ok
+test_r13_batal_dua_kali_ditolak (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r13_batal_dua_kali_ditolak)
+UT-R13: reservasi yang sudah Dibatalkan tidak bisa dibatalkan lagi. ... ok
+test_r14_kedaluwarsa_melepas_ke_antrean_berikutnya (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r14_kedaluwarsa_melepas_ke_antrean_berikutnya)
+UT-R14: lewat batas_ambil -> Kedaluwarsa, antrean berikutnya Siap diambil. ... ok
+test_r15_belum_lewat_batas_tidak_diubah (reservasi.tests.TestPembatalanDanKedaluwarsa.test_r15_belum_lewat_batas_tidak_diubah)
+UT-R15: batas_ambil belum lewat -> tidak ada yang kedaluwarsa. ... ok
+test_r07_pengembalian_menyiapkan_antrean_pertama (reservasi.tests.TestPengembalian.test_r07_pengembalian_menyiapkan_antrean_pertama)
+UT-R07: buku kembali -> antrean pertama Siap diambil, stok ditahan (0), ... ok
+test_r08_batas_ambil_sesuai_konstanta (reservasi.tests.TestPengembalian.test_r08_batas_ambil_sesuai_konstanta)
+UT-R08: batas_ambil = sekarang + BATAS_AMBIL_HARI (toleransi 1 menit). ... ok
+test_r09_pengembalian_tanpa_antrean (reservasi.tests.TestPengembalian.test_r09_pengembalian_tanpa_antrean)
+UT-R09: tidak ada antrean -> hook mengembalikan None, stok tetap bertambah 1. ... ok
+test_r16_selesaikan_reservasi_siap_diambil (reservasi.tests.TestSelesaiDanAntrean.test_r16_selesaikan_reservasi_siap_diambil)
+UT-R16: Siap diambil -> Selesai, stok tidak berubah. ... ok
+test_r17_selesaikan_status_salah_ditolak (reservasi.tests.TestSelesaiDanAntrean.test_r17_selesaikan_status_salah_ditolak)
+UT-R17: reservasi berstatus Menunggu tidak bisa diselesaikan. ... ok
+test_r18_cek_ada_antrean (reservasi.tests.TestSelesaiDanAntrean.test_r18_cek_ada_antrean)
+UT-R18: cek_ada_antrean False tanpa antrean, True bila ada yang Menunggu, ... ok
+test_r19_reservasi_baru_boleh_setelah_yang_lama_dibatalkan (reservasi.tests.TestSelesaiDanAntrean.test_r19_reservasi_baru_boleh_setelah_yang_lama_dibatalkan)
+UT-R19: reservasi lama yang Dibatalkan tidak menghalangi reservasi baru. ... ok
+test_r20_pinjaman_lama_yang_sudah_dikembalikan_tidak_menghalangi (reservasi.tests.TestSelesaiDanAntrean.test_r20_pinjaman_lama_yang_sudah_dikembalikan_tidak_menghalangi)
+UT-R20: pinjaman berstatus 'dikembalikan' tidak menghalangi reservasi. ... ok
+test_b01_halaman_tampil_dengan_data_asli (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b01_halaman_tampil_dengan_data_asli)
+BB-R01: GET /kelola-reservasi/ -> 200, memuat judul buku, kode anggota, ... ok
+test_b02_tombol_aksi_sesuai_status (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b02_tombol_aksi_sesuai_status)
+BB-R02: tombol Selesaikan hanya untuk Siap diambil (1 baris); ... ok
+test_b03_filter_status_menunggu (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b03_filter_status_menunggu)
+BB-R03: ?status=Menunggu -> hanya AGT-0002 dan AGT-0003 tampil. ... ok
+test_b04_pencarian_judul_dan_tidak_ditemukan (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b04_pencarian_judul_dan_tidak_ditemukan)
+BB-R04: q=Enormous -> 3 reservasi tampil; q=zzzzxx -> pesan kosong. ... ok
+test_b05_status_filter_tidak_valid_diabaikan (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b05_status_filter_tidak_valid_diabaikan)
+BB-R05: ?status=Ngawur -> tidak error, semua reservasi tampil. ... ok
+test_b06_halaman_kosong_bila_tidak_ada_reservasi (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b06_halaman_kosong_bila_tidak_ada_reservasi)
+BB-R06: tanpa reservasi -> 200 dan pesan 'Belum ada reservasi yang cocok.' ... ok
+test_b07_batalkan_siap_diambil_meneruskan_ke_antrean_berikutnya (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b07_batalkan_siap_diambil_meneruskan_ke_antrean_berikutnya)
+BB-R07: POST batal pada AGT-0001 -> 302, AGT-0001 Dibatalkan, ... ok
+test_b08_selesaikan_siap_diambil (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b08_selesaikan_siap_diambil)
+BB-R08: POST selesai pada AGT-0001 -> 302, status Selesai, stok tidak berubah. ... ok
+test_b09_selesaikan_reservasi_menunggu_ditolak (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b09_selesaikan_reservasi_menunggu_ditolak)
+BB-R09: POST selesai pada AGT-0002 (Menunggu) -> pesan kesalahan, ... ok
+test_b10_batalkan_dua_kali_ditolak (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b10_batalkan_dua_kali_ditolak)
+BB-R10: batal pada reservasi yang sudah Dibatalkan -> pesan 'sudah tidak aktif'. ... ok
+test_b11_proses_kedaluwarsa (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b11_proses_kedaluwarsa)
+BB-R11: batas ambil AGT-0001 dilewatkan, POST kedaluwarsa -> AGT-0001 Kedaluwarsa, ... ok
+test_b12_aksi_lewat_get_ditolak (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b12_aksi_lewat_get_ditolak)
+BB-R12: akses aksi lewat GET (tautan biasa) -> 405, data tidak berubah. ... ok
+test_b13_id_tidak_ada_menghasilkan_404 (reservasi.tests_blackbox.BlackBoxKelolaReservasi.test_b13_id_tidak_ada_menghasilkan_404)
+BB-R13: POST batal untuk id yang tidak ada -> 404. ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 17.879s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+ OK
+System check identified no issues (0 silenced).

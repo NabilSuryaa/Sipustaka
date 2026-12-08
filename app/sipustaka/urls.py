@@ -6,4 +6,5 @@ urlpatterns = [
     path('', include('ml.urls')),
     path('', include('katalog.urls')),
     path('', include('rekomendasi.urls')),
+    path('', include('reservasi.urls')),
 ]
