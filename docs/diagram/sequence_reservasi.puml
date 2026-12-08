@@ -7,47 +7,55 @@ skinparam sequenceMessageAlign center
 actor Anggota
 participant "Halaman Detail Buku\n(Browser)" as UI
 participant "View Reservasi" as View
-participant "ReservasiService" as Svc
+participant "services.py\n(reservasi)" as Svc
+participant "Fungsi Pengembalian\n(FR006)" as Kembali
 database "Database\n(Buku, Reservasi, Peminjaman)" as DB
 actor Pustakawan
 
 == Membuat reservasi ==
 Anggota -> UI : Klik "Reservasi buku ini"
 UI -> View : POST /reservasi/{id_buku}/
-View -> Svc : buat_reservasi(id_anggota, id_buku)
-Svc -> DB : Ambil jumlah_tersedia buku
-DB --> Svc : jumlah_tersedia
+View -> Svc : buat_reservasi(anggota, buku)
+Svc -> DB : Kunci baris buku, baca status_aktif\ndan jumlah_tersedia
 
-alt Buku masih tersedia
-    Svc --> View : ditolak (buku tersedia)
-    View --> UI : Pesan "Buku tersedia, silakan pinjam"
-else Anggota sudah punya reservasi aktif
-    Svc --> View : ditolak (duplikat)
+alt Anggota tidak aktif
+    Svc --> View : ReservasiError (akun tidak aktif)
     View --> UI : Pesan penolakan
-else Semua eksemplar dipinjam
-    Svc -> DB : Hitung antrean aktif buku ini
+else Buku masih tersedia (stok > 0)
+    Svc --> View : ReservasiError (silakan pinjam langsung)
+    View --> UI : Pesan penolakan
+else Sudah punya reservasi aktif untuk buku ini
+    Svc --> View : ReservasiError (duplikat)
+    View --> UI : Pesan penolakan
+else Sedang meminjam buku ini (status dipinjam)
+    Svc --> View : ReservasiError (sedang meminjam)
+    View --> UI : Pesan penolakan
+else Stok 0 dan lolos semua pemeriksaan
+    Svc -> DB : Hitung reservasi Menunggu buku ini
     DB --> Svc : jumlah antrean
-    Svc -> DB : Simpan Reservasi (status Menunggu, antrean = jumlah + 1)
+    Svc -> DB : Simpan Reservasi\n(status Menunggu, antrean = jumlah + 1)
     DB --> Svc : reservasi tersimpan
     Svc --> View : reservasi + nomor antrean
     View --> UI : Konfirmasi + nomor antrean
 end
 UI --> Anggota : Tampilkan hasil
 
-== Buku dikembalikan ==
-Pustakawan -> View : Proses pengembalian buku
-View -> Svc : proses_pengembalian(id_peminjaman)
-Svc -> DB : Tambah stok buku
-Svc -> DB : Cari reservasi Menunggu dengan antrean terkecil
+== Buku dikembalikan (hook dari FR006) ==
+Pustakawan -> Kembali : Proses pengembalian buku
+Kembali -> DB : Ubah Peminjaman menjadi dikembalikan,\ntambah jumlah_tersedia 1
+Kembali -> Svc : proses_pengembalian(buku)
+Svc -> DB : Cari reservasi Menunggu\ndengan antrean terkecil
 
 alt Ada antrean
     DB --> Svc : reservasi pertama
-    Svc -> DB : Ubah status = Siap diambil, isi batas_ambil
-    Svc --> View : anggota yang perlu diberi tahu
-    View --> Anggota : Notifikasi "Buku siap diambil"
+    Svc -> DB : Kurangi jumlah_tersedia 1 (eksemplar ditahan)
+    Svc -> DB : Ubah status = Siap diambil,\nisi batas_ambil, antrean = 0
+    Svc -> DB : Susun ulang nomor antrean sisanya
+    Svc --> Kembali : reservasi yang disiapkan
+    note right of Kembali : Status "Siap diambil" tampil\ndi tab Reservasi anggota
 else Tidak ada antrean
     DB --> Svc : kosong
-    Svc --> View : buku tersedia umum
+    Svc --> Kembali : None (stok tetap bertambah, buku tersedia umum)
 end
 
 == Anggota melihat atau membatalkan ==
@@ -56,10 +64,35 @@ UI -> View : GET daftar reservasi
 View -> DB : Ambil reservasi anggota
 DB --> View : daftar + status
 View --> UI : Tampilkan daftar
-opt Anggota membatalkan
+opt Anggota atau Pustakawan membatalkan
     Anggota -> UI : Klik Batalkan
     UI -> View : POST batalkan
-    View -> Svc : batalkan(id_reservasi)
-    Svc -> DB : status = Dibatalkan, antrean di belakangnya maju
+    View -> Svc : batalkan_reservasi(reservasi)
+    alt Status Menunggu
+        Svc -> DB : status = Dibatalkan, susun ulang antrean
+    else Status Siap diambil
+        Svc -> DB : status = Dibatalkan
+        alt Ada antrean berikutnya
+            Svc -> DB : Antrean pertama menjadi Siap diambil\n(stok tetap ditahan)
+        else Tidak ada antrean
+            Svc -> DB : jumlah_tersedia + 1
+        end
+    else Status sudah tidak aktif
+        Svc --> View : ReservasiError
+    end
+end
+
+== Pustakawan: selesaikan dan kedaluwarsa ==
+Pustakawan -> View : Halaman Kelola Reservasi
+opt Anggota mengambil buku
+    Pustakawan -> View : POST Selesaikan
+    View -> Svc : selesaikan_reservasi(reservasi)
+    Svc -> DB : status = Selesai (stok tidak berubah)
+end
+opt Proses Kedaluwarsa
+    Pustakawan -> View : POST Proses Kedaluwarsa
+    View -> Svc : kedaluwarsakan_reservasi()
+    Svc -> DB : Siap diambil dan batas_ambil terlewat\nmenjadi Kedaluwarsa
+    Svc -> DB : Lepas eksemplar ke antrean berikutnya\natau jumlah_tersedia + 1
 end
 @enduml
