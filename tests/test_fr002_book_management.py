@@ -13,6 +13,7 @@ from katalog.models import (
     LogAktivitas,
     PasswordResetRequest,
     Peminjaman,
+    PermintaanPeminjaman,
     Reservasi,
     Users,
 )
@@ -42,6 +43,7 @@ class BookAndMemberManagementTests(TransactionTestCase):
     def setUp(self):
         LogAktivitas.objects.all().delete()
         KonfigurasiSistem.objects.all().delete()
+        PermintaanPeminjaman.objects.all().delete()
         Reservasi.objects.all().delete()
         PasswordResetRequest.objects.all().delete()
         Peminjaman.objects.all().delete()
@@ -137,6 +139,55 @@ class BookAndMemberManagementTests(TransactionTestCase):
         pinjaman = Peminjaman.objects.get(id_anggota=anggota, id_buku=buku)
         self.assertEqual(buku.jumlah_tersedia, 0)
         self.assertEqual(pinjaman.tanggal_jatuh_tempo, timezone.localdate() + timedelta(days=7))
+
+    def test_librarian_confirmation_records_member_loan(self):
+        anggota = self.create_member()
+        buku = Buku.objects.create(
+            judul='Buku Permintaan',
+            jumlah_tersedia=1,
+            jumlah_total=1,
+        )
+        permintaan = PermintaanPeminjaman.objects.create(id_anggota=anggota, id_buku=buku)
+
+        response = self.client.get(reverse('kelola_transaksi'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Buku Permintaan')
+        self.assertContains(response, 'Konfirmasi pinjaman')
+
+        response = self.client.post(
+            reverse('proses_permintaan_peminjaman', args=(permintaan.id_permintaan,)),
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        permintaan.refresh_from_db()
+        buku.refresh_from_db()
+        self.assertEqual(permintaan.status, 'disetujui')
+        self.assertEqual(Peminjaman.objects.filter(id_anggota=anggota, id_buku=buku).count(), 1)
+        self.assertEqual(buku.jumlah_tersedia, 0)
+        self.assertContains(response, 'berhasil dicatat')
+
+    def test_librarian_cannot_confirm_request_if_book_is_no_longer_available(self):
+        anggota = self.create_member()
+        buku = Buku.objects.create(
+            judul='Buku Sudah Tidak Tersedia',
+            jumlah_tersedia=1,
+            jumlah_total=1,
+        )
+        permintaan = PermintaanPeminjaman.objects.create(id_anggota=anggota, id_buku=buku)
+        buku.jumlah_tersedia = 0
+        buku.save(update_fields=('jumlah_tersedia',))
+
+        response = self.client.post(
+            reverse('proses_permintaan_peminjaman', args=(permintaan.id_permintaan,)),
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        permintaan.refresh_from_db()
+        self.assertEqual(permintaan.status, 'menunggu')
+        self.assertFalse(Peminjaman.objects.filter(id_anggota=anggota, id_buku=buku).exists())
+        self.assertContains(response, 'Buku sedang tidak tersedia untuk dipinjam.')
 
     def test_returning_late_book_records_fine_and_restores_stock(self):
         anggota = self.create_member()

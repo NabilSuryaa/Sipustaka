@@ -5,7 +5,7 @@ from django.db import connection
 from django.test import Client, TransactionTestCase
 from django.urls import reverse
 
-from katalog.models import Anggota, Buku, Peminjaman, Reservasi, Users
+from katalog.models import Anggota, Buku, Peminjaman, PermintaanPeminjaman, Reservasi, Users
 
 
 class BookSearchTests(TransactionTestCase):
@@ -30,6 +30,7 @@ class BookSearchTests(TransactionTestCase):
         super().tearDownClass()
 
     def setUp(self):
+        PermintaanPeminjaman.objects.all().delete()
         Reservasi.objects.all().delete()
         Peminjaman.objects.all().delete()
         Anggota.objects.all().delete()
@@ -113,7 +114,7 @@ class BookSearchTests(TransactionTestCase):
         self.assertContains(response, 'kategori=Fiksi')
         self.assertContains(response, 'status=tersedia')
 
-    def test_reservasi_aktif_hanya_untuk_buku_tidak_tersedia(self):
+    def test_available_book_can_be_requested_and_unavailable_book_can_be_reserved(self):
         dipinjam = self.make_book('Buku Sedang Dipinjam', 'Ayu', available=0)
         tersedia = self.make_book('Buku Tersedia', 'Bima', available=1)
 
@@ -122,8 +123,43 @@ class BookSearchTests(TransactionTestCase):
         self.assertContains(response, 'Reservasi buku ini')
 
         response = self.client.get(reverse('detail_buku', args=(tersedia.pk,)))
-        self.assertContains(response, 'disabled')
+        self.assertContains(response, reverse('ajukan_peminjaman', args=(tersedia.pk,)))
+        self.assertContains(response, 'Ajukan peminjaman')
         self.assertNotContains(response, reverse('reservasi_buku', args=(tersedia.pk,)))
+
+    def test_member_can_request_available_book_once_and_cancel_pending_request(self):
+        buku = self.make_book('Buku Permintaan', 'Penulis Uji', available=1, total=1)
+
+        response = self.client.post(
+            reverse('ajukan_peminjaman', args=(buku.pk,)),
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        permintaan = PermintaanPeminjaman.objects.get(id_buku=buku)
+        self.assertEqual(permintaan.status, 'menunggu')
+        self.assertFalse(Peminjaman.objects.filter(id_buku=buku).exists())
+        self.assertContains(response, 'Permintaan peminjaman berhasil dikirim')
+        self.assertContains(response, 'Menunggu konfirmasi pustakawan')
+
+        response = self.client.get(reverse('detail_buku', args=(buku.pk,)))
+        self.assertContains(response, 'menunggu konfirmasi pustakawan')
+        self.assertNotContains(response, 'Ajukan peminjaman')
+
+        self.client.post(reverse('ajukan_peminjaman', args=(buku.pk,)))
+        self.assertEqual(
+            PermintaanPeminjaman.objects.filter(id_anggota=permintaan.id_anggota, id_buku=buku).count(),
+            1,
+        )
+
+        response = self.client.post(
+            reverse('batalkan_permintaan_peminjaman', args=(permintaan.pk,)),
+            follow=True,
+        )
+        permintaan.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(permintaan.status, 'dibatalkan')
+        self.assertContains(response, 'berhasil dibatalkan')
 
     def test_detail_buku_yang_tidak_ada_menampilkan_pesan_ramah(self):
         response = self.client.get(reverse('detail_buku', args=(999999,)))
@@ -207,14 +243,26 @@ class BookSearchTests(TransactionTestCase):
     def test_recommendation_page_uses_member_recommendation_results(self):
         buku = self.make_book('Rekomendasi Uji', 'Penulis Uji')
         service = Mock()
-        service.rekomendasi.return_value = pd.DataFrame({'id_buku': [buku.id_buku]})
-        service.pinjam = pd.DataFrame({'id_anggota': pd.Series(dtype='int64')})
+        service.rekomendasi.return_value = pd.DataFrame({
+            'id_buku': [buku.id_buku],
+            'skor': [0.75],
+        })
+        service.buku = pd.DataFrame({
+            'id_buku': [buku.id_buku],
+            'judul': [buku.judul],
+            'kategori': [buku.kategori],
+        })
+        service.pinjam = pd.DataFrame({
+            'id_anggota': pd.Series(dtype='int64'),
+            'id_buku': pd.Series(dtype='int64'),
+        })
 
         with patch('ml.views.get_service', return_value=service):
             response = self.client.get(reverse('rekomendasi_buku'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Rekomendasi Uji')
+        self.assertContains(response, 'Pilihan populer')
 
     def test_tanpa_login_diarahkan_ke_login(self):
         response = Client().get(reverse('cari_buku'))

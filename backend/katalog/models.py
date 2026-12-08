@@ -141,6 +141,38 @@ class Peminjaman(models.Model):
         managed = False
 
 
+class PermintaanPeminjaman(models.Model):
+    STATUS_CHOICES = (
+        ('menunggu', 'Menunggu konfirmasi'),
+        ('disetujui', 'Disetujui'),
+        ('ditolak', 'Ditolak'),
+        ('dibatalkan', 'Dibatalkan'),
+    )
+
+    id_permintaan = models.AutoField(primary_key=True)
+    id_anggota = models.ForeignKey(
+        Anggota,
+        on_delete=models.CASCADE,
+        db_column='id_anggota',
+        db_constraint=False,
+        related_name='permintaan_peminjaman',
+    )
+    id_buku = models.ForeignKey(
+        Buku,
+        on_delete=models.CASCADE,
+        db_column='id_buku',
+        db_constraint=False,
+        related_name='permintaan_peminjaman',
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='menunggu')
+    requested_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'permintaan_peminjaman'
+        ordering = ('requested_at', 'id_permintaan')
+
+
 class RiwayatPeminjaman(models.Model):
     kode_sumber = models.CharField(max_length=32, unique=True)
     id_anggota = models.ForeignKey(

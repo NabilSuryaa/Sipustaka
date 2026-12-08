@@ -12,20 +12,43 @@
     {% endif %}
   </p>
 </header>
+{% if recommendation_source == 'riwayat' %}
+  <section class="sip-card p-3 mb-4">
+    <p class="mb-0">
+      Berdasarkan minatmu pada
+      {% for kategori in minat_utama %}
+        <span class="badge rounded-pill text-bg-success">{{ kategori }}</span>
+      {% empty %}
+        riwayat peminjamanmu
+      {% endfor %}
+    </p>
+  </section>
+{% endif %}
 <div class="row g-3">
-  {% for buku in buku_rekomendasi %}
+  {% for item in rekomendasi_items %}
     <div class="col-6 col-lg-3">
       <article class="card h-100 overflow-hidden">
-        {% include "katalog/partials/book_cover.html" with buku=buku %}
+        {% include "katalog/partials/book_cover.html" with buku=item.buku %}
         <div class="card-body d-flex flex-column">
-          <h2 class="h6 fw-semibold">{{ buku.judul }}</h2>
-          <p class="small text-secondary">{{ buku.penulis|default:"Penulis tidak diketahui" }} · {{ buku.kategori|default:"Umum" }}</p>
-          {% if buku.jumlah_tersedia > 0 %}
+          <h2 class="h6 fw-semibold">{{ item.buku.judul }}</h2>
+          <p class="small text-secondary">{{ item.buku.penulis|default:"Penulis tidak diketahui" }} · {{ item.buku.kategori|default:"Umum" }}</p>
+          {% if item.alasan_judul %}
+            <p class="small text-secondary mb-2">Direkomendasikan karena kamu meminjam “{{ item.alasan_judul }}”.</p>
+          {% endif %}
+          {% if item.kecocokan is not None %}
+            <div class="d-flex justify-content-between small">
+              <span>Kecocokan</span><strong>{{ item.kecocokan }}%</strong>
+            </div>
+            <div class="progress mb-3" role="progressbar" aria-label="Tingkat kecocokan" aria-valuenow="{{ item.kecocokan }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar bg-success" style="width: {{ item.kecocokan }}%"></div>
+            </div>
+          {% endif %}
+          {% if item.buku.jumlah_tersedia > 0 %}
             <span class="badge text-bg-success align-self-start mb-3">Tersedia</span>
           {% else %}
             <span class="badge text-bg-secondary align-self-start mb-3">Dipinjam</span>
           {% endif %}
-          <a class="btn btn-sm btn-outline-success mt-auto" href="{% url 'detail_buku' buku.id_buku %}">Lihat detail</a>
+          <a class="btn btn-sm btn-outline-success mt-auto" href="{% url 'detail_buku' item.buku.id_buku %}">Lihat detail</a>
         </div>
       </article>
     </div>

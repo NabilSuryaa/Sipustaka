@@ -62,13 +62,22 @@
               Reservasimu berada pada antrean ke-{{ posisi_antrean }}.
             {% endif %}
           </div>
+        {% elif permintaan_peminjaman_aktif %}
+          <div class="alert alert-info" role="status">
+            Permintaan peminjamanmu sedang menunggu konfirmasi pustakawan.
+            <a href="{% url 'pinjaman_saya' %}" class="alert-link">Lihat status</a>
+          </div>
+        {% elif buku.jumlah_tersedia > 0 %}
+          <form method="post" action="{% url 'ajukan_peminjaman' buku.id_buku %}">
+            {% csrf_token %}
+            <button class="btn btn-sip px-4" type="submit">Ajukan peminjaman</button>
+            <p class="small text-secondary mt-2 mb-0">Pustakawan akan mengonfirmasi peminjaman saat buku diserahkan.</p>
+          </form>
         {% elif buku.jumlah_tersedia == 0 %}
           <form method="post" action="{% url 'reservasi_buku' buku.id_buku %}">
             {% csrf_token %}
             <button class="btn btn-sip px-4" type="submit">Reservasi buku ini</button>
           </form>
-        {% else %}
-          <button class="btn btn-secondary px-4" type="button" disabled aria-disabled="true">Reservasi hanya saat buku dipinjam</button>
         {% endif %}
       </div>
     </div>

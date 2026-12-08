@@ -5,6 +5,7 @@ import pytest
 
 from data_prep import bersihkan_buku, bersihkan_peminjaman
 from model import RecommendationService
+from penjelasan import minat_utama, tambah_alasan
 
 @pytest.fixture
 def buku():
@@ -84,3 +85,14 @@ def test_u10_buku_serupa_id_tidak_ada_menimbulkan_error(svc):
     """UT-10: id_buku yang tidak ada -> ValueError."""
     with pytest.raises(ValueError):
         svc.buku_serupa(12345)
+
+def test_u11_minat_utama_mengurutkan_kategori_yang_pernah_dipinjam(svc):
+    assert minat_utama(svc, 1) == ['Komputer']
+
+def test_u12_rekomendasi_menyertakan_buku_pinjam_sebagai_alasan(svc):
+    hasil = tambah_alasan(svc, 1, svc.rekomendasi(1, n=2))
+
+    assert hasil['alasan_judul'].tolist() == [
+        'Pemrograman Python Dasar',
+        'Pemrograman Python Dasar',
+    ]

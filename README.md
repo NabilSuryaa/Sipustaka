@@ -39,6 +39,11 @@ Anggota (Mahasiswa/Dosen), Pustakawan, Administrator, Kepala Perpustakaan, dan L
 | FR009 | Rekomendasi buku |
 | FR010 | Laporan dan statistik perpustakaan |
 
+Anggota dapat mengajukan peminjaman dari detail buku yang tersedia. Pustakawan
+mengonfirmasi permintaan di menu **Transaksi** setelah buku diserahkan; jumlah
+stok dan tanggal jatuh tempo baru diperbarui saat konfirmasi. Anggota dapat
+memantau atau membatalkan permintaan yang masih menunggu di **Pinjaman Saya**.
+
 ## Tech Stack
 
 - **Backend:** Python, Django

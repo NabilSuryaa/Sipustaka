@@ -35,6 +35,39 @@
   {% if not buku_tersedia %}<p class="small text-secondary mt-2 mb-0">Tidak ada buku tersedia untuk dipinjam.</p>{% endif %}
 </section>
 
+<section class="sip-card p-3 p-lg-4 mb-4">
+  <h2 class="h5 mb-1">Permintaan dari Anggota</h2>
+  <p class="small text-secondary">Konfirmasi setelah anggota menyerahkan buku di meja layanan.</p>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Anggota</th><th>Buku</th><th>Diajukan</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+        {% for item in permintaan_peminjaman %}
+          <tr>
+            <td>{{ item.id_anggota.nama }}<span class="d-block small text-secondary">{{ item.id_anggota.kode_anggota }}</span></td>
+            <td>{{ item.id_buku.judul }}<span class="d-block small text-secondary">{{ item.id_buku.jumlah_tersedia }} tersedia saat ini</span></td>
+            <td>{{ item.requested_at|date:"d M Y H:i" }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <form method="post" action="{% url 'proses_permintaan_peminjaman' item.id_permintaan %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-success" type="submit">Konfirmasi pinjaman</button>
+                </form>
+                <form method="post" action="{% url 'tolak_permintaan_peminjaman' item.id_permintaan %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Tolak</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-4" colspan="4">Belum ada permintaan peminjaman dari anggota.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="sip-card p-3 p-lg-4">
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
     <div><h2 class="h5 mb-1">Peminjaman aktif</h2><p class="small text-secondary mb-0">Jatuh tempo dalam 7 hari sejak transaksi.</p></div>

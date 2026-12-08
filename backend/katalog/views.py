@@ -45,6 +45,7 @@ from .models import (
     LogAktivitas,
     PasswordResetRequest,
     Peminjaman,
+    PermintaanPeminjaman,
     Reservasi,
     Users,
 )
@@ -437,9 +438,15 @@ def detail_buku(request, id_buku):
         status__in=('menunggu', 'siap_diambil'),
     )
     my_reservation = None
+    my_loan_request = None
     queue_position = None
     if anggota is not None:
         my_reservation = active_reservations.filter(id_anggota=anggota).first()
+        my_loan_request = PermintaanPeminjaman.objects.filter(
+            id_anggota=anggota,
+            id_buku=buku,
+            status='menunggu',
+        ).first()
         if my_reservation and my_reservation.status == 'menunggu':
             queue_position = active_reservations.filter(
                 status='menunggu',
@@ -455,10 +462,46 @@ def detail_buku(request, id_buku):
     return render(request, 'katalog/detail_buku.html', {
         'buku': buku,
         'reservasi_aktif': my_reservation,
+        'permintaan_peminjaman_aktif': my_loan_request,
         'posisi_antrean': queue_position,
         'jumlah_reservasi': active_reservations.count(),
         'perkiraan_kembali': perkiraan_kembali,
     })
+
+
+@role_required('anggota')
+@require_POST
+def ajukan_peminjaman(request, id_buku):
+    anggota = Anggota.objects.filter(id_user=request.user, status_aktif=1).first()
+    if anggota is None:
+        return render(request, 'katalog/member_data_missing.html', status=404)
+
+    with transaction.atomic():
+        buku = Buku.objects.select_for_update().filter(pk=id_buku).first()
+        if buku is None:
+            return render(request, 'katalog/buku_tidak_ditemukan.html', status=404)
+        if buku.jumlah_tersedia <= 0:
+            messages.error(request, 'Buku sudah tidak tersedia. Kamu dapat membuat reservasi.')
+            return redirect('detail_buku', id_buku=buku.id_buku)
+
+        permintaan_aktif = PermintaanPeminjaman.objects.filter(
+            id_anggota=anggota,
+            id_buku=buku,
+            status='menunggu',
+        ).exists()
+        if permintaan_aktif:
+            messages.info(request, 'Permintaan peminjaman buku ini masih menunggu konfirmasi.')
+        else:
+            PermintaanPeminjaman.objects.create(
+                id_anggota=anggota,
+                id_buku=buku,
+            )
+            _log_activity(request, 'Peminjaman', 'Mengajukan peminjaman', buku.judul)
+            messages.success(
+                request,
+                'Permintaan peminjaman berhasil dikirim. Pustakawan akan mengonfirmasi saat buku diserahkan.',
+            )
+    return redirect('pinjaman_saya')
 
 
 @role_required('anggota')
@@ -497,6 +540,7 @@ def rekomendasi_buku(request):
         return render(request, 'katalog/member_data_missing.html', status=404)
 
     from ml.views import get_service
+    from ml.penjelasan import minat_utama, tambah_alasan
 
     service = get_service()
     konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
@@ -504,18 +548,34 @@ def rekomendasi_buku(request):
         anggota.id_anggota,
         n=konfigurasi.jumlah_rekomendasi,
     )
+    hasil = tambah_alasan(service, anggota.id_anggota, hasil)
     ids_buku = [int(id_buku) for id_buku in hasil['id_buku'].tolist()]
     buku_by_id = {
         buku.id_buku: buku
         for buku in Buku.objects.filter(id_buku__in=ids_buku)
     }
-    buku_rekomendasi = [buku_by_id[id_buku] for id_buku in ids_buku if id_buku in buku_by_id]
     ada_riwayat = bool((service.pinjam['id_anggota'] == anggota.id_anggota).any())
+    rekomendasi_items = []
+    for row in hasil.to_dict(orient='records'):
+        buku = buku_by_id.get(int(row['id_buku']))
+        if buku is None:
+            continue
+        kecocokan = None
+        if ada_riwayat:
+            kecocokan = max(0, int(round(float(row['skor']) * 100)))
+        rekomendasi_items.append({
+            'buku': buku,
+            'alasan_judul': row['alasan_judul'],
+            'kecocokan': kecocokan,
+        })
+
+    minat = minat_utama(service, anggota.id_anggota) if ada_riwayat else []
     _log_activity(request, 'Rekomendasi', 'Membuka rekomendasi')
 
     return render(request, 'katalog/rekomendasi.html', {
-        'buku_rekomendasi': buku_rekomendasi,
+        'rekomendasi_items': rekomendasi_items,
         'recommendation_source': 'riwayat' if ada_riwayat else 'populer',
+        'minat_utama': minat,
     })
 
 
@@ -544,9 +604,16 @@ def pinjaman_saya(request):
                 status='menunggu',
                 requested_at__lte=item.requested_at,
             ).count()
+    permintaan_peminjaman = (
+        PermintaanPeminjaman.objects
+        .filter(id_anggota=anggota)
+        .select_related('id_buku')
+        .order_by('-requested_at')
+    )
     return render(request, 'katalog/pinjaman_saya.html', {
         'pinjaman': pinjaman,
         'reservasi': reservasi,
+        'permintaan_peminjaman': permintaan_peminjaman,
         'hari_ini': timezone.localdate(),
     })
 
@@ -650,8 +717,15 @@ def kelola_transaksi(request):
     buku_direservasi = Reservasi.objects.filter(
         status='siap_diambil',
     ).values_list('id_buku_id', flat=True)
+    permintaan_peminjaman = (
+        PermintaanPeminjaman.objects
+        .filter(status='menunggu')
+        .select_related('id_anggota', 'id_buku')
+        .order_by('requested_at')
+    )
     return render(request, 'katalog/kelola_transaksi.html', {
         'pinjaman': pinjaman[:100],
+        'permintaan_peminjaman': permintaan_peminjaman[:100],
         'query': query,
         'anggota_aktif': Anggota.objects.filter(status_aktif=1).order_by('nama'),
         'buku_tersedia': Buku.objects.filter(
@@ -659,6 +733,58 @@ def kelola_transaksi(request):
         ).order_by('judul'),
         'hari_ini': timezone.localdate(),
     })
+
+
+def _catat_peminjaman(request, anggota, buku, permintaan=None):
+    reservasi_siap = (
+        Reservasi.objects
+        .select_for_update()
+        .filter(id_buku=buku, status='siap_diambil')
+        .order_by('requested_at')
+        .first()
+    )
+    if reservasi_siap and reservasi_siap.id_anggota_id != anggota.id_anggota:
+        messages.error(request, 'Buku ini sudah disiapkan untuk anggota yang melakukan reservasi.')
+        return False
+    if buku.jumlah_tersedia <= 0 and reservasi_siap is None:
+        messages.error(request, 'Buku sedang tidak tersedia untuk dipinjam.')
+        return False
+    konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
+    jumlah_pinjaman_aktif = Peminjaman.objects.filter(
+        id_anggota=anggota,
+        tanggal_kembali__isnull=True,
+    ).count()
+    if jumlah_pinjaman_aktif >= konfigurasi.maksimal_buku_per_anggota:
+        messages.error(request, 'Anggota sudah mencapai batas jumlah buku pinjaman.')
+        return False
+
+    Peminjaman.objects.create(
+        kode_transaksi=uuid4().hex[:16].upper(),
+        id_anggota=anggota,
+        id_buku=buku,
+        tanggal_pinjam=timezone.localdate(),
+        tanggal_jatuh_tempo=timezone.localdate() + timedelta(
+            days=konfigurasi.lama_pinjam_hari,
+        ),
+        status_transaksi='dipinjam',
+    )
+    if reservasi_siap:
+        reservasi_siap.status = 'selesai'
+        reservasi_siap.completed_at = timezone.localdate()
+        reservasi_siap.save(update_fields=('status', 'completed_at'))
+    else:
+        buku.jumlah_tersedia -= 1
+    buku.times_borrowed += 1
+    update_fields = ['times_borrowed']
+    if reservasi_siap is None:
+        update_fields.append('jumlah_tersedia')
+    buku.save(update_fields=update_fields)
+    if permintaan is not None:
+        permintaan.status = 'disetujui'
+        permintaan.processed_at = timezone.now()
+        permintaan.save(update_fields=('status', 'processed_at'))
+    _log_activity(request, 'Transaksi', 'Memproses peminjaman', buku.judul)
+    return True
 
 
 @role_required('pustakawan', 'administrator')
@@ -683,53 +809,95 @@ def proses_peminjaman(request):
         if buku is None:
             messages.error(request, 'Buku tidak ditemukan.')
             return redirect('kelola_transaksi')
-        reservasi_siap = (
-            Reservasi.objects
-            .select_for_update()
-            .filter(id_buku=buku, status='siap_diambil')
-            .order_by('requested_at')
-            .first()
-        )
-        if reservasi_siap and reservasi_siap.id_anggota_id != anggota.id_anggota:
-            messages.error(request, 'Buku ini sudah disiapkan untuk anggota yang melakukan reservasi.')
+        if not _catat_peminjaman(request, anggota, buku):
             return redirect('kelola_transaksi')
-        if buku.jumlah_tersedia <= 0 and reservasi_siap is None:
-            messages.error(request, 'Buku sedang tidak tersedia untuk dipinjam.')
-            return redirect('kelola_transaksi')
-        konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
-        jumlah_pinjaman_aktif = Peminjaman.objects.filter(
-            id_anggota=anggota,
-            tanggal_kembali__isnull=True,
-        ).count()
-        if jumlah_pinjaman_aktif >= konfigurasi.maksimal_buku_per_anggota:
-            messages.error(request, 'Anggota sudah mencapai batas jumlah buku pinjaman.')
-            return redirect('kelola_transaksi')
-
-        Peminjaman.objects.create(
-            kode_transaksi=uuid4().hex[:16].upper(),
-            id_anggota=anggota,
-            id_buku=buku,
-            tanggal_pinjam=timezone.localdate(),
-            tanggal_jatuh_tempo=timezone.localdate() + timedelta(
-                days=konfigurasi.lama_pinjam_hari,
-            ),
-            status_transaksi='dipinjam',
-        )
-        if reservasi_siap:
-            reservasi_siap.status = 'selesai'
-            reservasi_siap.completed_at = timezone.localdate()
-            reservasi_siap.save(update_fields=('status', 'completed_at'))
-        else:
-            buku.jumlah_tersedia -= 1
-        buku.times_borrowed += 1
-        update_fields = ['times_borrowed']
-        if reservasi_siap is None:
-            update_fields.append('jumlah_tersedia')
-        buku.save(update_fields=update_fields)
-        _log_activity(request, 'Transaksi', 'Memproses peminjaman', buku.judul)
 
     messages.success(request, f'Peminjaman "{buku.judul}" berhasil dicatat.')
     return redirect('kelola_transaksi')
+
+
+@role_required('pustakawan', 'administrator')
+@require_POST
+def proses_permintaan_peminjaman(request, id_permintaan):
+    with transaction.atomic():
+        permintaan = (
+            PermintaanPeminjaman.objects
+            .select_for_update()
+            .filter(pk=id_permintaan)
+            .first()
+        )
+        if permintaan is None:
+            messages.error(request, 'Permintaan peminjaman tidak ditemukan.')
+            return redirect('kelola_transaksi')
+        if permintaan.status != 'menunggu':
+            messages.error(request, 'Permintaan peminjaman ini sudah diproses.')
+            return redirect('kelola_transaksi')
+
+        anggota = Anggota.objects.select_for_update().filter(
+            pk=permintaan.id_anggota_id,
+            status_aktif=1,
+        ).first()
+        buku = Buku.objects.select_for_update().filter(pk=permintaan.id_buku_id).first()
+        if anggota is None:
+            messages.error(request, 'Anggota tidak ditemukan atau berstatus nonaktif.')
+            return redirect('kelola_transaksi')
+        if buku is None:
+            messages.error(request, 'Buku tidak ditemukan.')
+            return redirect('kelola_transaksi')
+        if not _catat_peminjaman(request, anggota, buku, permintaan):
+            return redirect('kelola_transaksi')
+
+    messages.success(request, f'Peminjaman "{buku.judul}" berhasil dicatat.')
+    return redirect('kelola_transaksi')
+
+
+@role_required('pustakawan', 'administrator')
+@require_POST
+def tolak_permintaan_peminjaman(request, id_permintaan):
+    with transaction.atomic():
+        permintaan = (
+            PermintaanPeminjaman.objects
+            .select_for_update()
+            .filter(pk=id_permintaan, status='menunggu')
+            .first()
+        )
+        if permintaan is None:
+            messages.error(request, 'Permintaan tidak ditemukan atau sudah diproses.')
+            return redirect('kelola_transaksi')
+        permintaan.status = 'ditolak'
+        permintaan.processed_at = timezone.now()
+        permintaan.save(update_fields=('status', 'processed_at'))
+
+    messages.success(request, 'Permintaan peminjaman berhasil ditolak.')
+    return redirect('kelola_transaksi')
+
+
+@role_required('anggota')
+@require_POST
+def batalkan_permintaan_peminjaman(request, id_permintaan):
+    anggota = Anggota.objects.filter(id_user=request.user).first()
+    if anggota is None:
+        return render(request, 'katalog/member_data_missing.html', status=404)
+    with transaction.atomic():
+        permintaan = (
+            PermintaanPeminjaman.objects
+            .select_for_update()
+            .filter(
+                pk=id_permintaan,
+                id_anggota=anggota,
+                status='menunggu',
+            )
+            .first()
+        )
+        if permintaan is None:
+            messages.error(request, 'Permintaan tidak ditemukan atau sudah diproses.')
+            return redirect('pinjaman_saya')
+        permintaan.status = 'dibatalkan'
+        permintaan.processed_at = timezone.now()
+        permintaan.save(update_fields=('status', 'processed_at'))
+
+    messages.success(request, 'Permintaan peminjaman berhasil dibatalkan.')
+    return redirect('pinjaman_saya')
 
 
 @role_required('pustakawan', 'administrator')
