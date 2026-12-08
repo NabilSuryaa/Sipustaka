@@ -9,7 +9,14 @@ start
 :Klik "Reservasi buku ini";
 
 |Sistem|
-if (Semua eksemplar sedang dipinjam?) then (tidak)
+if (Akun anggota aktif?) then (tidak)
+  :Tolak reservasi (akun tidak aktif);
+  |Anggota|
+  :Melihat pesan penolakan;
+  stop
+else (ya)
+endif
+if (Semua eksemplar sedang dipinjam\n(stok = 0)?) then (tidak)
   :Tolak reservasi\n(tampilkan: buku tersedia, silakan pinjam);
   |Anggota|
   :Melihat pesan penolakan;
@@ -23,6 +30,13 @@ if (Anggota sudah punya reservasi aktif\nuntuk buku ini?) then (ya)
   stop
 else (tidak)
 endif
+if (Anggota sedang meminjam\nbuku ini (status dipinjam)?) then (ya)
+  :Tolak reservasi (sedang meminjam);
+  |Anggota|
+  :Melihat pesan penolakan;
+  stop
+else (tidak)
+endif
 :Simpan reservasi\nstatus = Menunggu\nnomor antrean = jumlah antrean + 1;
 :Tampilkan konfirmasi + nomor antrean;
 
@@ -30,14 +44,16 @@ endif
 :Melihat reservasi di tab Reservasi\n(Pinjaman Saya);
 
 |Pustakawan|
-:Memproses pengembalian buku;
+:Memproses pengembalian buku (FR006);
 
 |Sistem|
-:Stok buku bertambah;
-if (Ada antrean reservasi\nuntuk buku ini?) then (ya)
+:Stok buku bertambah 1;
+if (Ada reservasi Menunggu\nuntuk buku ini?) then (ya)
+  :Kurangi stok 1\n(eksemplar ditahan);
   :Reservasi antrean pertama\nstatus = Siap diambil;
   :Tetapkan batas_ambil;
-  :Kirim notifikasi ke anggota;
+  :Susun ulang nomor antrean sisanya;
+  :Status tampil di tab Reservasi anggota;
 else (tidak)
   :Buku kembali tersedia umum;
   stop
@@ -46,13 +62,19 @@ endif
 |Anggota|
 if (Mengambil buku sebelum batas_ambil?) then (ya)
   |Pustakawan|
-  :Proses peminjaman untuk anggota;
+  :Menyerahkan buku, klik Selesaikan;
   |Sistem|
-  :Reservasi status = Selesai;
+  :Reservasi status = Selesai\n(stok tidak berubah);
 else (tidak)
+  |Pustakawan|
+  :Klik Proses Kedaluwarsa;
   |Sistem|
   :Reservasi status = Kedaluwarsa;
-  :Antrean berikutnya\nstatus = Siap diambil;
+  if (Ada antrean berikutnya?) then (ya)
+    :Antrean berikutnya\nstatus = Siap diambil;
+  else (tidak)
+    :Stok bertambah 1;
+  endif
 endif
 
 |Anggota|
@@ -60,10 +82,13 @@ endif
 stop
 
 note right
-  Pembatalan oleh anggota:
-  status = Dibatalkan,
-  nomor antrean di belakangnya maju satu.
+  Pembatalan (anggota atau pustakawan):
+  - saat Menunggu: status = Dibatalkan,
+    nomor antrean disusun ulang.
+  - saat Siap diambil: status = Dibatalkan,
+    eksemplar diberikan ke antrean berikutnya
+    atau stok bertambah 1.
   Perpanjangan peminjaman diblokir
-  bila buku itu punya antrean.
+  bila buku itu punya antrean Menunggu.
 end note
 @enduml
