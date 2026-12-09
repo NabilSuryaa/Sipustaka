@@ -30,7 +30,7 @@ def halaman_rekomendasi(request, id_anggota):
         ada_riwayat = bool((svc.pinjam["id_anggota"] == id_anggota).any())
         hasil = svc.rekomendasi(id_anggota, n=JUMLAH)
         hasil = tambah_alasan(svc, id_anggota, hasil)
-        minat = minat_utama(svc, id_anggota, k=3) if ada_riwayat else []
+        minat = minat_utama(svc, id_anggota, jumlah=3) if ada_riwayat else []
         status = status_ketersediaan(hasil["id_buku"].tolist()) or {}
         penulis = _peta_penulis(svc)
 
