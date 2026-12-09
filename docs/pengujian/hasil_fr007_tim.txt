@@ -1,0 +1,109 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Found 24 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, auth, contenttypes, katalog, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying katalog.0001_initial... OK
+  Applying katalog.0002_create_existing_auth_tables... OK
+  Applying katalog.0003_konfigurasisistem_logaktivitas... OK
+  Applying katalog.0004_konfigurasisistem_notifikasi_dalam_aplikasi... OK
+  Applying katalog.0005_reservasi... OK
+  Applying katalog.0006_riwayatpeminjaman... OK
+  Applying katalog.0007_permintaanpeminjaman... OK
+  Applying sessions.0001_initial...test_r20_pustakawan_membuka_kelola_reservasi (katalog.tests_reservasi.TestKelolaReservasi.test_r20_pustakawan_membuka_kelola_reservasi)
+R20: pustakawan membuka halaman Kelola Reservasi -> 200, memuat nama pemesan. ... ok
+test_r21_anggota_tidak_boleh_membuka_kelola_reservasi (katalog.tests_reservasi.TestKelolaReservasi.test_r21_anggota_tidak_boleh_membuka_kelola_reservasi)
+R21: anggota membuka Kelola Reservasi -> 403. ... ok
+test_r22_filter_status (katalog.tests_reservasi.TestKelolaReservasi.test_r22_filter_status)
+R22: filter status=selesai hanya menampilkan reservasi selesai. ... ok
+test_r01_berhasil_saat_stok_nol (katalog.tests_reservasi.TestMembuatReservasi.test_r01_berhasil_saat_stok_nol)
+R01: anggota mereservasi buku stok 0 -> 302 ke Pinjaman Saya, reservasi menunggu. ... ok
+test_r02_ditolak_saat_stok_masih_ada (katalog.tests_reservasi.TestMembuatReservasi.test_r02_ditolak_saat_stok_masih_ada)
+R02: stok > 0 -> tidak ada reservasi, kembali ke Detail Buku. ... ok
+test_r03_reservasi_ganda_tidak_dibuat (katalog.tests_reservasi.TestMembuatReservasi.test_r03_reservasi_ganda_tidak_dibuat)
+R03: reservasi dua kali oleh anggota yang sama -> hanya 1 tersimpan. ... ok
+test_r04_pustakawan_ditolak (katalog.tests_reservasi.TestMembuatReservasi.test_r04_pustakawan_ditolak)
+R04: pustakawan mencoba mereservasi -> 403, tidak ada reservasi. ... ok
+test_r05_get_ditolak (katalog.tests_reservasi.TestMembuatReservasi.test_r05_get_ditolak)
+R05: akses tombol reservasi lewat GET -> 405. ... ok
+test_r06_belum_login_diarahkan_ke_login (katalog.tests_reservasi.TestMembuatReservasi.test_r06_belum_login_diarahkan_ke_login)
+R06: tanpa login -> 302 ke halaman login, tidak ada reservasi. ... ok
+test_r07_buku_tidak_ada_404 (katalog.tests_reservasi.TestMembuatReservasi.test_r07_buku_tidak_ada_404)
+R07: reservasi untuk id buku yang tidak ada -> 404. ... ok
+test_r08_detail_buku_menampilkan_antrean (katalog.tests_reservasi.TestMembuatReservasi.test_r08_detail_buku_menampilkan_antrean)
+R08: detail buku untuk anggota yang antre ke-2 menampilkan 'antrean ke-2'. ... ok
+test_r11_anggota_membatalkan_reservasi_sendiri (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r11_anggota_membatalkan_reservasi_sendiri)
+R11: anggota membatalkan reservasi menunggu -> status dibatalkan, stok tetap 0. ... ok
+test_r12_anggota_tidak_boleh_membatalkan_reservasi_orang_lain (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r12_anggota_tidak_boleh_membatalkan_reservasi_orang_lain)
+R12: anggota lain mencoba membatalkan reservasi -> status tidak berubah. ... ok
+test_r13_batal_siap_diambil_dioper_ke_antrean_berikutnya (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r13_batal_siap_diambil_dioper_ke_antrean_berikutnya)
+R13: reservasi siap_diambil dibatalkan, ada antrean -> berikutnya siap_diambil, ... ok
+test_r14_batal_siap_diambil_tanpa_antrean_stok_kembali (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r14_batal_siap_diambil_tanpa_antrean_stok_kembali)
+R14: reservasi siap_diambil dibatalkan, tanpa antrean -> stok jadi 1. ... ok
+test_r15_batal_dua_kali_ditolak (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r15_batal_dua_kali_ditolak)
+R15: reservasi yang sudah dibatalkan tidak bisa dibatalkan lagi (status tetap). ... ok
+test_r16_pustakawan_menandai_kedaluwarsa (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r16_pustakawan_menandai_kedaluwarsa)
+R16: pustakawan 'Lewati antrean' pada reservasi lewat batas ambil -> kedaluwarsa, ... ok
+test_r17_aksi_kedaluwarsa_sebelum_batas_menjadi_dibatalkan (katalog.tests_reservasi.TestPembatalanDanKedaluwarsa.test_r17_aksi_kedaluwarsa_sebelum_batas_menjadi_dibatalkan)
+R17: aksi kedaluwarsa pada reservasi yang belum lewat batas -> dicatat dibatalkan, ... ok
+test_r18_pemilik_reservasi_meminjam (katalog.tests_reservasi.TestPeminjamanReservasi.test_r18_pemilik_reservasi_meminjam)
+R18: pemilik reservasi siap_diambil dipinjamkan -> Peminjaman dibuat, reservasi ... ok
+test_r19_anggota_lain_ditolak_saat_buku_ditahan (katalog.tests_reservasi.TestPeminjamanReservasi.test_r19_anggota_lain_ditolak_saat_buku_ditahan)
+R19: buku ditahan untuk a1 (stok 0), a2 dipinjamkan -> ditolak, tidak ada Peminjaman. ... ok
+test_r09_pengembalian_menyiapkan_antrean_pertama (katalog.tests_reservasi.TestPengembalian.test_r09_pengembalian_menyiapkan_antrean_pertama)
+R09: buku dikembalikan, ada 2 antrean -> antrean pertama siap_diambil dengan ... ok
+test_r10_pengembalian_tanpa_antrean_menambah_stok (katalog.tests_reservasi.TestPengembalian.test_r10_pengembalian_tanpa_antrean_menambah_stok)
+R10: buku dikembalikan tanpa antrean -> stok bertambah 1. ... ok
+test_c01_anggota_yang_sedang_meminjam_tidak_boleh_mereservasi (katalog.tests_reservasi.TestTemuanCelah.test_c01_anggota_yang_sedang_meminjam_tidak_boleh_mereservasi)
+C01: anggota yang sedang meminjam buku itu tidak boleh mereservasinya. ... FAIL
+test_c02_eksemplar_bebas_tetap_bisa_dipinjam_anggota_lain (katalog.tests_reservasi.TestTemuanCelah.test_c02_eksemplar_bebas_tetap_bisa_dipinjam_anggota_lain)
+C02: buku 2 eksemplar, satu ditahan untuk a1 dan satu bebas (stok 1). ... FAIL
+
+======================================================================
+FAIL: test_c01_anggota_yang_sedang_meminjam_tidak_boleh_mereservasi (katalog.tests_reservasi.TestTemuanCelah.test_c01_anggota_yang_sedang_meminjam_tidak_boleh_mereservasi)
+C01: anggota yang sedang meminjam buku itu tidak boleh mereservasinya.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\ADVAN\Sipustaka\backend\katalog\tests_reservasi.py", line 320, in test_c01_anggota_yang_sedang_meminjam_tidak_boleh_mereservasi
+    self.assertEqual(Reservasi.objects.count(), 0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+======================================================================
+FAIL: test_c02_eksemplar_bebas_tetap_bisa_dipinjam_anggota_lain (katalog.tests_reservasi.TestTemuanCelah.test_c02_eksemplar_bebas_tetap_bisa_dipinjam_anggota_lain)
+C02: buku 2 eksemplar, satu ditahan untuk a1 dan satu bebas (stok 1).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\ADVAN\Sipustaka\backend\katalog\tests_reservasi.py", line 331, in test_c02_eksemplar_bebas_tetap_bisa_dipinjam_anggota_lain
+    self.assertEqual(Peminjaman.objects.filter(id_anggota=self.a2).count(), 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 24 tests in 3.219s
+
+FAILED (failures=2)
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+ OK
+System check identified no issues (0 silenced).
