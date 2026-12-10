@@ -15,11 +15,11 @@ import pytest
 from django.test import Client, override_settings
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "app"))  # agar app "rekomendasi" bisa diimpor
+sys.path.insert(0, str(ROOT / "backend"))  # agar app "rekomendasi" bisa diimpor
 
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
-    "DIRS": [str(ROOT / "app" / "rekomendasi" / "templates")],
+    "DIRS": [str(ROOT / "backend" / "rekomendasi" / "templates")],
     "APP_DIRS": False,
     "OPTIONS": {},
 }]
