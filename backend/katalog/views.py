@@ -459,6 +459,9 @@ def detail_buku(request, id_buku):
         .values_list('tanggal_jatuh_tempo', flat=True)
         .first()
     )
+
+    from ml.serupa import daftar_buku_serupa
+    buku_serupa = daftar_buku_serupa(buku.id_buku)
     return render(request, 'katalog/detail_buku.html', {
         'buku': buku,
         'reservasi_aktif': my_reservation,
@@ -466,6 +469,7 @@ def detail_buku(request, id_buku):
         'posisi_antrean': queue_position,
         'jumlah_reservasi': active_reservations.count(),
         'perkiraan_kembali': perkiraan_kembali,
+        'buku_serupa': buku_serupa,
     })
 
 

@@ -1,0 +1,77 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Found 8 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, auth, contenttypes, katalog, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying katalog.0001_initial... OK
+  Applying katalog.0002_create_existing_auth_tables... OK
+  Applying katalog.0003_konfigurasisistem_logaktivitas... OK
+  Applying katalog.0004_konfigurasisistem_notifikasi_dalam_aplikasi... OK
+  Applying katalog.0005_reservasi... OK
+  Applying katalog.0006_riwayatpeminjaman... OK
+  Applying katalog.0007_permintaanpeminjaman... OK
+  Applying sessions.0001_initial...test_s01_hasil_digabung_dengan_data_buku (katalog.tests_buku_serupa.TestDaftarBukuSerupa.test_s01_hasil_digabung_dengan_data_buku)
+S01: dua buku serupa -> dua item, objek Buku asli, kemiripan 83 dan 41. ... ok
+test_s02_id_tidak_dikenal_model_menghasilkan_daftar_kosong (katalog.tests_buku_serupa.TestDaftarBukuSerupa.test_s02_id_tidak_dikenal_model_menghasilkan_daftar_kosong)
+S02: model melempar ValueError (id tidak ada di katalog model) -> []. ... ok
+test_s03_kegagalan_model_tidak_menjatuhkan_halaman (katalog.tests_buku_serupa.TestDaftarBukuSerupa.test_s03_kegagalan_model_tidak_menjatuhkan_halaman)
+S03: model melempar error lain -> [] (tidak ada exception). ... Gagal memuat buku serupa untuk id_buku 1
+Traceback (most recent call last):
+  File "C:\Users\ADVAN\Sipustaka\backend\ml\serupa.py", line 25, in daftar_buku_serupa
+    hasil = service.buku_serupa(id_buku, n=n)
+  File "C:\Users\ADVAN\Sipustaka\backend\katalog\tests_buku_serupa.py", line 24, in buku_serupa
+    raise self.galat
+RuntimeError: uji
+ok
+test_s04_skor_nol_dibuang (katalog.tests_buku_serupa.TestDaftarBukuSerupa.test_s04_skor_nol_dibuang)
+S04: buku tanpa kemiripan (skor 0) tidak ditampilkan. ... ok
+test_s05_buku_yang_tidak_ada_di_database_dilewati (katalog.tests_buku_serupa.TestDaftarBukuSerupa.test_s05_buku_yang_tidak_ada_di_database_dilewati)
+S05: id dari model yang tidak ada di tabel Buku dilewati, sisanya tetap tampil. ... ok
+test_h01_bagian_buku_serupa_tampil (katalog.tests_buku_serupa.TestHalamanDetailBuku.test_h01_bagian_buku_serupa_tampil)
+H01: Detail Buku -> 200, ada judul 'Buku serupa', judul dan tautan kedua buku, ... ok
+test_h02_bagian_disembunyikan_bila_tidak_ada_hasil (katalog.tests_buku_serupa.TestHalamanDetailBuku.test_h02_bagian_disembunyikan_bila_tidak_ada_hasil)
+H02: tidak ada buku serupa -> Detail Buku tetap 200, bagian 'Buku serupa' tidak tampil. ... ok
+test_h03_model_gagal_detail_buku_tetap_tampil (katalog.tests_buku_serupa.TestHalamanDetailBuku.test_h03_model_gagal_detail_buku_tetap_tampil)
+H03: model error -> Detail Buku tetap 200 dan memuat judul buku, tanpa 'Buku serupa'. ... Gagal memuat buku serupa untuk id_buku 22
+Traceback (most recent call last):
+  File "C:\Users\ADVAN\Sipustaka\backend\ml\serupa.py", line 24, in daftar_buku_serupa
+    service = get_service()
+  File "C:\Users\ADVAN\AppData\Local\Programs\Python\Python313\Lib\unittest\mock.py", line 1167, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\ADVAN\AppData\Local\Programs\Python\Python313\Lib\unittest\mock.py", line 1171, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\ADVAN\AppData\Local\Programs\Python\Python313\Lib\unittest\mock.py", line 1226, in _execute_mock_call
+    raise effect
+RuntimeError: uji
+ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 4.371s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+ OK
+System check identified no issues (0 silenced).
