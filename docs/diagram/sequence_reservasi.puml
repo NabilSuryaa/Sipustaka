@@ -1,0 +1,80 @@
+@startuml
+title Sequence Diagram - FR007 Reservasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+
+actor Anggota
+participant "Detail Buku /\nPinjaman Saya\n(Browser)" as UI
+participant "views.py\n(katalog)" as View
+database "Database\n(Buku, Reservasi,\nPeminjaman)" as DB
+actor Pustakawan
+
+== Membuat reservasi ==
+Anggota -> UI : Klik "Reservasi buku ini"
+UI -> View : POST /buku/{id_buku}/reservasi/\n(reservasi_buku)
+View -> DB : Cari Anggota dari request.user,\nkunci baris Buku
+alt Data anggota tidak ada
+    View --> UI : Halaman data anggota tidak ditemukan (404)
+else Stok buku > 0
+    View --> UI : Pesan penolakan,\nalihkan ke Detail Buku
+else Sudah punya reservasi aktif
+    View --> UI : Pesan informasi,\nalihkan ke Pinjaman Saya
+else Stok 0 dan belum punya reservasi aktif
+    View -> DB : Simpan Reservasi\n(status menunggu, requested_at otomatis)
+    View -> DB : Catat log aktivitas
+    View --> UI : Pesan sukses,\nalihkan ke Pinjaman Saya
+end
+UI --> Anggota : Tampilkan hasil
+
+== Buku dikembalikan ==
+Pustakawan -> View : POST /transaksi/{id_peminjaman}/kembali/\n(proses_pengembalian)
+View -> DB : Ubah Peminjaman: tanggal_kembali,\nstatus dikembalikan, denda
+View -> DB : Kunci Buku, cari Reservasi menunggu\npaling awal (requested_at)
+alt Ada reservasi menunggu
+    View -> DB : Reservasi status = siap_diambil,\npickup_deadline = hari ini + batas konfigurasi
+    note right of DB : Stok tidak bertambah\n(eksemplar ditahan)
+    View --> Pustakawan : "Buku siap diambil oleh (nama)\nsebelum (tanggal)"
+else Tidak ada reservasi menunggu
+    View -> DB : jumlah_tersedia + 1
+    View --> Pustakawan : Pesan pengembalian berhasil
+end
+
+== Membatalkan reservasi ==
+Anggota -> UI : Klik Batalkan (atau staf di Kelola Reservasi)
+UI -> View : POST /reservasi/{id_reservasi}/batalkan/
+View -> DB : Kunci Reservasi dan Buku
+alt Bukan pemilik (peran anggota) atau tidak ditemukan
+    View --> UI : Pesan "Reservasi tidak ditemukan"
+else Status bukan menunggu atau siap_diambil
+    View --> UI : Pesan "tidak lagi aktif"
+else Reservasi masih aktif
+    alt aksi kedaluwarsa oleh staf, siap_diambil,\ndan pickup_deadline sudah lewat
+        View -> DB : status = kedaluwarsa
+    else lainnya
+        View -> DB : status = dibatalkan
+    end
+    opt Status sebelumnya siap_diambil
+        alt Ada reservasi menunggu berikutnya
+            View -> DB : Berikutnya siap_diambil,\npickup_deadline baru
+        else Tidak ada antrean dan tidak ada siap_diambil lain
+            View -> DB : jumlah_tersedia + 1
+        end
+    end
+    View --> UI : Pesan sukses
+end
+
+== Pustakawan memproses peminjaman buku reservasi ==
+Pustakawan -> View : POST /transaksi/pinjam/\n(proses_peminjaman)
+View -> DB : Cari Reservasi siap_diambil untuk buku itu
+alt Pemesan berbeda dari anggota yang dipinjamkan
+    View --> Pustakawan : Ditolak (buku disiapkan untuk pemesan)
+    note right of View : Temuan C02: juga ditolak\nwalau masih ada eksemplar bebas
+else Pemesan sama, atau tidak ada reservasi dan stok ada
+    View -> DB : Buat Peminjaman (status dipinjam)
+    opt Ada reservasi siap_diambil
+        View -> DB : Reservasi status = selesai\n(stok tidak dikurangi)
+    end
+    View --> Pustakawan : Peminjaman tercatat
+end
+@enduml
