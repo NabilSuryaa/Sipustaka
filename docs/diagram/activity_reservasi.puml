@@ -1,0 +1,91 @@
+@startuml
+title Activity Diagram - FR007 Reservasi Buku
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+|Anggota|
+start
+:Buka Detail Buku;
+:Klik "Reservasi buku ini";
+
+|Sistem|
+if (Login sebagai anggota?) then (tidak)
+  :Arahkan ke login atau tampilkan 403;
+  stop
+else (ya)
+endif
+if (Stok buku masih ada\n(jumlah_tersedia > 0)?) then (ya)
+  :Tolak reservasi\n(kembali ke Detail Buku);
+  |Anggota|
+  :Melihat pesan "hanya untuk buku\nyang tidak tersedia";
+  stop
+else (tidak)
+endif
+|Sistem|
+if (Sudah punya reservasi aktif\n(menunggu atau siap_diambil)?) then (ya)
+  :Tampilkan pesan informasi,\ntidak membuat reservasi baru;
+  |Anggota|
+  :Melihat pesan;
+  stop
+else (tidak)
+endif
+|Sistem|
+:Simpan reservasi\nstatus = menunggu;
+:Tampilkan Pinjaman Saya;
+
+|Anggota|
+:Melihat reservasi\ndan posisi antrean;
+
+|Pustakawan|
+:Memproses pengembalian buku (FR006);
+
+|Sistem|
+:Catat tanggal_kembali dan denda;
+if (Ada reservasi menunggu\nuntuk buku ini?) then (ya)
+  :Reservasi pertama (urut requested_at)\nstatus = siap_diambil;
+  :pickup_deadline = hari ini +\nbatas_reservasi_diambil_hari;
+  :Stok tidak bertambah\n(eksemplar ditahan);
+  :Notifikasi dan Detail Buku\nmenampilkan "Siap diambil";
+else (tidak)
+  :Stok bertambah 1\n(buku tersedia umum);
+  stop
+endif
+
+|Anggota|
+if (Datang sebelum pickup_deadline?) then (ya)
+  |Pustakawan|
+  :Memproses peminjaman\nuntuk anggota itu;
+  |Sistem|
+  :Peminjaman dibuat;
+  :Reservasi status = selesai;
+  :Stok tidak dikurangi lagi;
+else (tidak)
+  |Pustakawan|
+  :Klik "Lewati antrean";
+  |Sistem|
+  :Reservasi status = kedaluwarsa;
+  if (Ada reservasi menunggu berikutnya?) then (ya)
+    :Reservasi berikutnya\nstatus = siap_diambil;
+  else (tidak)
+    :Stok bertambah 1;
+  endif
+endif
+
+|Anggota|
+:Melihat status terbaru;
+stop
+
+note right
+  Pembatalan (anggota, pustakawan, atau administrator):
+  - status menunggu: status = dibatalkan.
+  - status siap_diambil: status = dibatalkan, eksemplar
+    diberikan ke reservasi menunggu berikutnya,
+    atau stok bertambah 1 bila tidak ada antrean.
+  Temuan pengujian:
+  - C01: anggota yang sedang meminjam buku itu
+    tetap bisa mereservasi.
+  - C02: anggota lain ditolak meminjam walau
+    masih ada eksemplar bebas.
+  Perpanjangan peminjaman belum ada di kode.
+end note
+@enduml
