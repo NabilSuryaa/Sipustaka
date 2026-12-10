@@ -1,0 +1,26 @@
+{% if buku_serupa %}
+<section class="mt-4" aria-labelledby="judul-buku-serupa">
+  <h2 class="h5 mb-3" id="judul-buku-serupa">Buku serupa</h2>
+  <div class="row g-3">
+    {% for item in buku_serupa %}
+      <div class="col-6 col-lg-3">
+        <a href="{% url 'detail_buku' item.buku.id_buku %}" class="text-decoration-none text-reset">
+          <article class="card h-100 overflow-hidden">
+            {% include "katalog/partials/book_cover.html" with buku=item.buku %}
+            <div class="card-body">
+              <h3 class="h6 fw-semibold">{{ item.buku.judul }}</h3>
+              <p class="small text-secondary mb-2">{{ item.buku.penulis|default:"Penulis tidak diketahui" }} · {{ item.buku.kategori|default:"Umum" }}</p>
+              <span class="badge rounded-pill text-bg-success">Kemiripan {{ item.kemiripan }}%</span>
+              {% if item.buku.jumlah_tersedia > 0 %}
+                <span class="badge text-bg-success">Tersedia</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Dipinjam</span>
+              {% endif %}
+            </div>
+          </article>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
