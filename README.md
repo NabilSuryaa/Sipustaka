@@ -73,7 +73,7 @@ Sipustaka/
 Pasang dependensi dari root repo, siapkan MySQL, lalu jalankan migrasi dan impor:
 
 ```powershell
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 python manage.py migrate
 python manage.py import_library_data
 python manage.py runserver
