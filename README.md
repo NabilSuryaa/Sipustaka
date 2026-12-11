@@ -89,9 +89,35 @@ Dataset CSV tersimpan di `database/datasets/`. Template dan aset UI tersimpan
 di `frontend/`; proyek SQLite sebelumnya beserta database lokalnya tetap ada di
 `legacy/app/` dan tidak digunakan oleh entry point utama.
 
-Untuk deployment, atur `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`,
-`DJANGO_ALLOWED_HOSTS`, serta `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`,
-dan `DB_PORT` melalui environment. Jangan memakai kredensial bawaan lokal.
+### Deployment Railway
+
+`railway.json` menjalankan migrasi sebelum deploy dan memakai Gunicorn serta
+WhiteNoise untuk menyajikan aplikasi dan aset statis. Tambahkan layanan MySQL
+di project Railway, lalu hubungkan variabel layanan aplikasi:
+
+- `DB_NAME` ke `MYSQLDATABASE`
+- `DB_USER` ke `MYSQLUSER`
+- `DB_PASSWORD` ke `MYSQLPASSWORD`
+- `DB_HOST` ke `MYSQLHOST`
+- `DB_PORT` ke `MYSQLPORT`
+
+Variabel `DB_*` akan diprioritaskan; jika tidak ada, Django membaca nama
+variabel `MYSQL*` Railway. Atur juga `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`,
+`DJANGO_ALLOWED_HOSTS` ke domain aplikasi, dan `DJANGO_CSRF_TRUSTED_ORIGINS`
+ke origin HTTPS aplikasi. Jangan simpan nilai rahasia di Git.
+
+Setelah deploy pertama, jalankan impor dataset satu kali dari container layanan
+aplikasi: `railway ssh --service <nama-layanan-aplikasi> -- python manage.py import_library_data`.
+Impor CSV tidak membuat akun login. Untuk membuat akun awal, isi secret
+`SIPUSTAKA_BOOTSTRAP_ADMIN_PASSWORD`, `SIPUSTAKA_BOOTSTRAP_HEAD_PASSWORD`,
+`SIPUSTAKA_BOOTSTRAP_LIBRARIAN_PASSWORD`, `SIPUSTAKA_BOOTSTRAP_NABIL_PASSWORD`,
+dan `SIPUSTAKA_BOOTSTRAP_ALIA_PASSWORD` dengan sandi kuat yang berbeda. Lalu
+jalankan `railway ssh --service <nama-layanan-aplikasi> -- python manage.py bootstrap_initial_accounts`.
+Perintah hanya membuat akun yang belum ada dan tidak mengganti sandi akun
+yang sudah ada. Hapus secret bootstrap dari Railway setelah akun berhasil
+dibuat. Semua pengguna sebaiknya membuka URL aplikasi Railway; jangan bagikan
+kredensial database produksi ke laptop anggota tim.
+
 Reset kata sandi anggota mengirim tautan sekali pakai melalui email. Untuk
 deployment, atur `EMAIL_BACKEND` ke
 `django.core.mail.backends.smtp.EmailBackend`, lalu konfigurasi `EMAIL_HOST`,
