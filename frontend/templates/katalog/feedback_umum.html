@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Feedback & Tiket | SIPUSTAKA{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <section class="sip-card p-3 p-lg-4">
+      <span class="brand-mark fw-semibold small text-uppercase">Suara pengguna</span>
+      <h1 class="h3 mt-2">Beri feedback</h1>
+      <p class="text-secondary">Sampaikan saran, keluhan, pengalaman peminjaman, atau hasil pengembalian buku.</p>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if not user.is_authenticated %}
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label" for="feedback-name">Nama (opsional)</label><input class="form-control" id="feedback-name" name="nama" autocomplete="name"></div>
+            <div class="col-md-6"><label class="form-label" for="feedback-email">Email (opsional)</label><input class="form-control" id="feedback-email" type="email" name="email" autocomplete="email"></div>
+          </div>
+        {% endif %}
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label" for="feedback-category">Kategori</label>
+            <select class="form-select" id="feedback-category" name="kategori">
+              <option value="umum">Layanan umum</option><option value="fitur">Fitur aplikasi</option>
+              <option value="pelayanan">Pelayanan</option><option value="perpustakaan">Fasilitas perpustakaan</option>
+              <option value="keluhan">Keluhan</option><option value="saran">Saran</option>
+              <option value="pinjam">Peminjaman</option><option value="pengembalian">Pengembalian</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="feedback-rating">Rating kepuasan (opsional)</label>
+            <select class="form-select" id="feedback-rating" name="rating"><option value="">Tidak memberi rating</option>
+              <option value="5">5 - Sangat puas</option><option value="4">4 - Puas</option>
+              <option value="3">3 - Cukup</option><option value="2">2 - Kurang puas</option>
+              <option value="1">1 - Tidak puas</option></select>
+          </div>
+        </div>
+        <div class="mb-3"><label class="form-label" for="feedback-message">Pesan <span aria-hidden="true">*</span><span class="visually-hidden">(wajib diisi)</span></label><textarea class="form-control" id="feedback-message" name="pesan" rows="5" minlength="5" required aria-describedby="feedback-message-help"></textarea><div class="form-text" id="feedback-message-help">Minimal 5 karakter. Jangan sertakan informasi sensitif.</div></div>
+        <div class="mb-3"><label class="form-label" for="feedback-attachment">Lampiran bukti (opsional)</label><input class="form-control" id="feedback-attachment" type="file" name="lampiran" aria-describedby="feedback-attachment-help"><div class="form-text" id="feedback-attachment-help">Unggah berkas pendukung jika diperlukan.</div></div>
+        {% if not user.is_authenticated %}<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="anonim" id="anonim"><label class="form-check-label" for="anonim">Kirim sebagai anonim</label></div>{% endif %}
+        <button class="btn btn-sip" type="submit"><i class="bi bi-send me-1"></i>Kirim Feedback</button>
+      </form>
+    </section>
+  </div>
+  <div class="col-12 col-lg-5">
+    <section class="sip-card p-3 p-lg-4 mb-3">
+      <h2 class="h5">Quick feedback</h2>
+      <p class="small text-secondary">Apakah pelayanan perpustakaan mudah digunakan?</p>
+      <form method="post" action="{% url 'quick_feedback' %}" class="d-flex gap-2 flex-wrap">
+        {% csrf_token %}
+        <input type="hidden" name="pertanyaan" value="Kemudahan pelayanan perpustakaan">
+        <button class="btn btn-outline-success" name="nilai" value="baik" type="submit"><i class="bi bi-emoji-smile" aria-hidden="true"></i> Bagus</button>
+        <button class="btn btn-outline-warning" name="nilai" value="cukup" type="submit"><i class="bi bi-emoji-neutral" aria-hidden="true"></i> Cukup</button>
+        <button class="btn btn-outline-danger" name="nilai" value="tidak_puas" type="submit"><i class="bi bi-emoji-frown" aria-hidden="true"></i> Tidak Puas</button>
+      </form>
+    </section>
+    {% if user.is_authenticated %}
+      <section class="sip-card p-3 p-lg-4">
+        <h2 class="h5">Riwayat tiket</h2>
+        {% for item in riwayat %}
+          <div class="border-bottom py-3">
+            <div class="d-flex justify-content-between"><span class="fw-semibold">{{ item.kode_tiket }}</span><span class="badge text-bg-secondary">{{ item.get_status_display }}</span></div>
+            <div class="small text-secondary mt-1">{{ item.get_kategori_display }} - {{ item.created_at|date:"d M Y H:i" }}</div>
+            {% if item.tanggapan_admin %}<p class="small mt-2 mb-0"><strong>Tanggapan:</strong> {{ item.tanggapan_admin }}</p>{% endif %}
+          </div>
+        {% empty %}<p class="text-secondary mb-0">Belum ada tiket feedback.</p>{% endfor %}
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

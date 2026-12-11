@@ -7,6 +7,8 @@
   <p class="text-secondary mb-0">
     {% if recommendation_source == 'riwayat' %}
       Disusun berdasarkan riwayat peminjamanmu.
+    {% elif recommendation_source == 'katalog' %}
+      Pilihan dari koleksi buku perpustakaan.
     {% else %}
       Pilihan populer sambil menunggu riwayat peminjamanmu.
     {% endif %}

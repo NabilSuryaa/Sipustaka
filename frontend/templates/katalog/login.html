@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Masuk | SIPUSTAKA{% endblock %}
 {% block extra_head %}
 <style>
@@ -38,12 +39,14 @@
   }
   .login-promo > * { position: relative; z-index: 1; }
   .login-promo .accent { color: var(--sip-gold); }
+  .login-promo .text-white-50 { color: #E1F2EC !important; }
   .login-auth-panel {
     min-height: 100vh;
     background: linear-gradient(135deg, #E5F4ED 0%, #F5F7E8 100%);
   }
   .login-card { max-width: 440px; margin: auto; }
   .login-card.card { border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 14px 36px rgba(31, 59, 48, .12); }
+  .login-promo .sip-brand-logo { width: 56px; height: 56px; }
   .feature-dot { color: var(--sip-gold); font-size: 1.25rem; line-height: 1; }
   @media (max-width: 767.98px) {
     .login-layout, .login-promo, .login-auth-panel { min-height: auto; }
@@ -64,7 +67,7 @@
   <section class="col-md-6 d-flex">
     <div class="login-promo w-100 p-4 p-lg-5 d-flex flex-column justify-content-center">
       <div class="d-flex align-items-center gap-3 mb-5">
-        <span class="sip-brand-mark" aria-hidden="true">S</span>
+        <img class="sip-brand-logo" src="{% static 'images/sipustaka-logo.png' %}" alt="">
         <span><strong class="d-block">SIPUSTAKA</strong><small>Perpustakaan UIN K.H. Abdurrahman Wahid</small></span>
       </div>
       <h1 class="display-6 fw-semibold mb-3">Temukan buku berikutnya yang <span class="accent">tepat untukmu</span></h1>
@@ -83,15 +86,15 @@
         <h2 class="h3 mt-2 mb-1">Masuk ke akun</h2>
         <p class="text-secondary mb-0">Gunakan username dan kata sandi akunmu.</p>
       </div>
-      <form method="post" novalidate>
+      <form method="post">
         {% csrf_token %}
         {% for field in form %}
           <div class="mb-3">
             <label class="form-label fw-medium" for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
-            {% for error in field.errors %}
-              <div class="text-danger small mt-1" role="alert">{{ error }}</div>
-            {% endfor %}
+            <div class="{% if field.errors %}text-danger small mt-1{% else %}visually-hidden{% endif %}" id="{{ field.id_for_label }}-error" {% if field.errors %}role="alert"{% endif %}>
+              {% for error in field.errors %}{{ error }}{% endfor %}
+            </div>
           </div>
         {% endfor %}
         {% if error_message %}

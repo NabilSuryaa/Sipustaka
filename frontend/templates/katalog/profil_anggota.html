@@ -1,12 +1,30 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Profil Saya | SIPUSTAKA{% endblock %}
 {% block content %}
 <header class="mb-4">
-  <span class="brand-mark fw-semibold small text-uppercase">Akun Anggota</span>
+  <span class="brand-mark fw-semibold small text-uppercase">Pengaturan Akun</span>
   <h1 class="h2 mt-1 mb-1">Profil Saya</h1>
-  <p class="text-secondary mb-0">Perbarui informasi kontak yang terhubung ke akunmu.</p>
+  <p class="text-secondary mb-0">Kelola informasi profil dan kata sandi akunmu.</p>
 </header>
 <div class="d-grid gap-4" style="max-width:760px">
+  <section class="sip-card p-3 p-lg-4 d-flex align-items-center gap-3">
+    <span class="sip-avatar" style="width:72px;height:72px;flex-basis:72px">
+      {% if user.role == 'administrator' %}
+        <img src="{% static 'images/avatar-administrator.svg' %}" alt="Avatar Administrator">
+      {% elif user.role == 'pustakawan' %}
+        <img src="{% static 'images/avatar-pustakawan.svg' %}" alt="Avatar Pustakawan">
+      {% elif user.role == 'kepala_perpustakaan' %}
+        <img src="{% static 'images/avatar-kepala-perpustakaan.svg' %}" alt="Avatar Kepala Perpustakaan">
+      {% else %}
+        <img src="{% static 'images/avatar-anggota.svg' %}" alt="Avatar Anggota">
+      {% endif %}
+    </span>
+    <div>
+      <div class="fw-semibold">{{ user.username }}</div>
+      <div class="small text-secondary">{% if user.role == 'kepala_perpustakaan' %}Kepala Perpustakaan{% else %}{{ user.role|title }}{% endif %}</div>
+    </div>
+  </section>
   {% if anggota %}
     <section class="sip-card p-3 p-lg-4">
       <h2 class="h5 mb-3">Informasi anggota</h2>

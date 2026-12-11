@@ -48,7 +48,7 @@
 <section class="sip-card p-3 p-lg-4">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Pengguna</th><th>NIM / NIP</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Ubah peran</th></tr></thead>
+      <thead><tr><th>Pengguna</th><th>NIM / NIP</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Ubah peran</th><th>Kata sandi</th></tr></thead>
       <tbody>
         {% for pengguna in page_obj %}
           <tr>
@@ -75,9 +75,26 @@
                 <button class="btn btn-sm btn-outline-success" type="submit">Simpan</button>
               </form>
             </td>
+            <td>
+              {% if pengguna.id_user != user.id_user %}
+                <details>
+                  <summary class="small">Atur ulang</summary>
+                  <form method="post" action="{% url 'atur_kata_sandi_pengguna' pengguna.id_user %}" class="mt-2">
+                    {% csrf_token %}
+                    <label class="form-label small" for="password{{ pengguna.id_user }}">Kata sandi baru</label>
+                    <input class="form-control form-control-sm mb-2" id="password{{ pengguna.id_user }}" type="password" name="password1" autocomplete="new-password" required>
+                    <label class="form-label small" for="password-confirm{{ pengguna.id_user }}">Ulangi kata sandi</label>
+                    <input class="form-control form-control-sm mb-2" id="password-confirm{{ pengguna.id_user }}" type="password" name="password2" autocomplete="new-password" required>
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Simpan kata sandi</button>
+                  </form>
+                </details>
+              {% else %}
+                <a class="small" href="{% url 'profil_anggota' %}">Gunakan Profil Saya</a>
+              {% endif %}
+            </td>
           </tr>
         {% empty %}
-          <tr><td class="text-center text-secondary py-5" colspan="6">Pengguna tidak ditemukan.</td></tr>
+          <tr><td class="text-center text-secondary py-5" colspan="7">Pengguna tidak ditemukan.</td></tr>
         {% endfor %}
       </tbody>
     </table>

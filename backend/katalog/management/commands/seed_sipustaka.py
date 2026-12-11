@@ -1,7 +1,7 @@
 ﻿from datetime import timedelta
 import pandas as pd
 from django.core.management.base import BaseCommand
-from django.contrib.auth.hashers import make_password
+from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
 from pathlib import Path
 from katalog.models import Buku, Users, Anggota, Peminjaman
@@ -44,8 +44,11 @@ class Command(BaseCommand):
                 kode = f"AGT-{id_ang:04d}"
                 user_obj, _ = Users.objects.get_or_create(
                     username=kode,
-                    defaults={'password_hash': make_password(kode), 'role': 'anggota'}
+                    defaults={'password_hash': make_password(None), 'role': 'anggota'}
                 )
+                if check_password(kode, user_obj.password):
+                    user_obj.set_unusable_password()
+                    user_obj.save(update_fields=('password',))
                 Anggota.objects.update_or_create(
                     id_anggota=id_ang,
                     defaults={

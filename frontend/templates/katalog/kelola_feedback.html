@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Kelola Feedback | SIPUSTAKA{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><span class="brand-mark fw-semibold small text-uppercase">Pusat bantuan</span><h1 class="h3 mt-2 mb-0">Kelola Feedback</h1></div>
+  <a class="btn btn-outline-success" href="{% url 'ekspor_feedback_csv' %}"><i class="bi bi-download me-1"></i>Ekspor CSV</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><section class="sip-card p-3"><div class="small text-secondary">Rata-rata kepuasan</div><div class="h3 mb-0">{{ rata_feedback|floatformat:1 }} / 5</div></section></div>
+  <div class="col-md-4"><section class="sip-card p-3"><div class="small text-secondary">Feedback berbobot rating</div><div class="h3 mb-0">{{ jumlah_feedback_rating }}</div></section></div>
+  <div class="col-md-4"><section class="sip-card p-3"><div class="small text-secondary">Rata-rata ulasan buku</div><div class="h3 mb-0">{{ rata_ulasan|floatformat:1 }} / 5</div></section></div>
+</div>
+<section class="sip-card p-3 p-lg-4 mb-4">
+  <form class="row g-2 mb-3" method="get">
+    <div class="col-md-4"><input class="form-control" name="q" value="{{ search }}" placeholder="Cari tiket atau pesan"></div>
+    <div class="col-md-2"><select class="form-select" name="status"><option value="">Semua status</option><option value="baru" {% if selected_status == 'baru' %}selected{% endif %}>Baru</option><option value="diproses" {% if selected_status == 'diproses' %}selected{% endif %}>Diproses</option><option value="menunggu" {% if selected_status == 'menunggu' %}selected{% endif %}>Menunggu balasan</option><option value="selesai" {% if selected_status == 'selesai' %}selected{% endif %}>Selesai</option></select></div>
+    <div class="col-md-3"><select class="form-select" name="kategori"><option value="">Semua kategori</option><option value="umum" {% if selected_kategori == 'umum' %}selected{% endif %}>Layanan umum</option><option value="fitur" {% if selected_kategori == 'fitur' %}selected{% endif %}>Fitur aplikasi</option><option value="pelayanan" {% if selected_kategori == 'pelayanan' %}selected{% endif %}>Pelayanan</option><option value="keluhan" {% if selected_kategori == 'keluhan' %}selected{% endif %}>Keluhan</option><option value="saran" {% if selected_kategori == 'saran' %}selected{% endif %}>Saran</option><option value="pinjam" {% if selected_kategori == 'pinjam' %}selected{% endif %}>Peminjaman</option><option value="pengembalian" {% if selected_kategori == 'pengembalian' %}selected{% endif %}>Pengembalian</option></select></div>
+    <div class="col-md-2"><select class="form-select" name="prioritas"><option value="">Prioritas</option><option value="tinggi" {% if selected_prioritas == 'tinggi' %}selected{% endif %}>Tinggi</option><option value="normal" {% if selected_prioritas == 'normal' %}selected{% endif %}>Normal</option><option value="rendah" {% if selected_prioritas == 'rendah' %}selected{% endif %}>Rendah</option></select></div>
+    <div class="col-md-1"><button class="btn btn-sip w-100" type="submit">Cari</button></div>
+  </form>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Tiket</th><th>Pengirim</th><th>Kategori</th><th>Rating</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      {% for item in feedback_list %}
+        <tr>
+          <td><span class="fw-semibold">{{ item.kode_tiket }}</span><div class="small text-secondary">{{ item.created_at|date:"d M Y H:i" }}</div></td>
+          <td>{{ item.nama|default:item.id_anggota.nama|default:"Anonim" }}</td>
+          <td>{{ item.get_kategori_display }}</td><td>{{ item.rating|default:"-" }}</td>
+          <td><span class="badge text-bg-secondary">{{ item.get_status_display }}</span></td>
+          <td>
+            <details><summary class="btn btn-sm btn-outline-success">Tinjau</summary>
+              <div class="p-2" style="min-width:260px">
+                <p class="small mb-2">{{ item.pesan }}</p>
+                {% if item.lampiran %}<a class="small d-block mb-2" href="{{ item.lampiran.url }}">Buka lampiran</a>{% endif %}
+                <form method="post" action="{% url 'proses_feedback' item.id %}" class="d-flex gap-1 mb-2">
+                  {% csrf_token %}<select class="form-select form-select-sm" name="status"><option value="baru" {% if item.status == 'baru' %}selected{% endif %}>Baru</option><option value="diproses" {% if item.status == 'diproses' %}selected{% endif %}>Diproses</option><option value="menunggu" {% if item.status == 'menunggu' %}selected{% endif %}>Menunggu</option><option value="selesai" {% if item.status == 'selesai' %}selected{% endif %}>Selesai</option></select>
+                  <select class="form-select form-select-sm" name="prioritas"><option value="rendah" {% if item.prioritas == 'rendah' %}selected{% endif %}>Rendah</option><option value="normal" {% if item.prioritas == 'normal' %}selected{% endif %}>Normal</option><option value="tinggi" {% if item.prioritas == 'tinggi' %}selected{% endif %}>Tinggi</option></select><button class="btn btn-sm btn-sip">Simpan</button>
+                </form>
+                <form method="post" action="{% url 'tanggapi_feedback' item.id %}">
+                  {% csrf_token %}<textarea class="form-control form-control-sm mb-1" name="tanggapan" placeholder="Tanggapan admin">{{ item.tanggapan_admin }}</textarea><button class="btn btn-sm btn-success">Kirim & selesai</button>
+                </form>
+              </div>
+            </details>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="text-center text-secondary py-4">Tidak ada feedback.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="sip-card p-3 p-lg-4">
+  <h2 class="h5 mb-3">Moderasi ulasan buku</h2>
+  <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Buku</th><th>Anggota</th><th>Rating</th><th>Laporan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+  {% for review in ulasan %}<tr><td>{{ review.id_buku.judul }}</td><td>{{ review.id_anggota.nama }}{% if review.terverifikasi %}<span class="badge text-bg-success ms-1">Terverifikasi</span>{% endif %}<div class="small text-secondary">{{ review.komentar|truncatechars:70 }}</div></td><td>{{ review.rating }}/5</td><td>{{ review.jumlah_laporan }}</td><td>{{ review.get_status_display }}</td><td><form method="post" action="{% url 'moderasi_ulasan' review.id %}" class="d-flex gap-1">{% csrf_token %}<select class="form-select form-select-sm" name="status"><option value="pending" {% if review.status == 'pending' %}selected{% endif %}>Pending</option><option value="publik" {% if review.status == 'publik' %}selected{% endif %}>Publik</option><option value="ditolak" {% if review.status == 'ditolak' %}selected{% endif %}>Ditolak</option></select><button class="btn btn-sm btn-sip">Simpan</button></form></td></tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-secondary py-4">Belum ada ulasan.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

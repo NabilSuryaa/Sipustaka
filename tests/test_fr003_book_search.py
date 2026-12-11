@@ -264,6 +264,30 @@ class BookSearchTests(TransactionTestCase):
         self.assertContains(response, 'Rekomendasi Uji')
         self.assertContains(response, 'Pilihan populer')
 
+    def test_recommendation_page_fills_from_catalog_when_model_book_id_is_missing(self):
+        buku = self.make_book('Buku Katalog Admin', 'Penulis Uji')
+        service = Mock()
+        service.rekomendasi.return_value = pd.DataFrame({
+            'id_buku': [99999],
+            'skor': [0.75],
+        })
+        service.buku = pd.DataFrame({
+            'id_buku': [99999],
+            'judul': ['Buku Model Lama'],
+            'kategori': ['Fiksi'],
+        })
+        service.pinjam = pd.DataFrame({
+            'id_anggota': pd.Series(dtype='int64'),
+            'id_buku': pd.Series(dtype='int64'),
+        })
+
+        with patch('ml.views.get_service', return_value=service):
+            response = self.client.get(reverse('rekomendasi_buku'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, buku.judul)
+        self.assertContains(response, 'Pilihan populer')
+
     def test_tanpa_login_diarahkan_ke_login(self):
         response = Client().get(reverse('cari_buku'))
         self.assertEqual(response.status_code, 302)

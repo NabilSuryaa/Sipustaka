@@ -1,3 +1,4 @@
+{% load static %}
 <!doctype html>
 <html lang="id">
 <head>
@@ -48,11 +49,30 @@
         linear-gradient(135deg, #EFF7F1 0%, #E8F3EC 52%, #F5F7E9 100%) fixed;
     }
     a { color: var(--sip-primary-700); }
-    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 3px solid rgba(232, 185, 35, .75);
-      outline-offset: 2px;
+    :focus-visible {
+      outline: 3px solid #E8B923;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 2px #004B3D;
     }
+    .skip-link {
+      position: fixed;
+      z-index: 1100;
+      top: .75rem;
+      left: .75rem;
+      transform: translateY(-160%);
+      padding: .75rem 1rem;
+      border-radius: 8px;
+      color: #fff;
+      background: #004B3D;
+      font-weight: 600;
+    }
+    .skip-link:focus { transform: translateY(0); }
+    html { scroll-behavior: smooth; }
+    body { line-height: 1.6; }
     .btn, .form-control, .form-select, .alert { border-radius: 9px; }
+    .btn, .form-control, .form-select { min-height: 44px; }
+    .form-check-input { width: 1.2em; height: 1.2em; }
+    .form-check-label { padding-inline-start: .25rem; }
     .btn { font-weight: 500; transition: box-shadow .16s ease, background-color .16s ease; }
     .card {
       border: 1px solid #E6ECE8;
@@ -116,6 +136,8 @@
       -webkit-line-clamp: 2;
     }
     .text-muted, .text-secondary { color: var(--sip-muted) !important; }
+    .sip-sidebar .text-secondary { color: #D7F0E7 !important; }
+    .sip-nav-link[aria-current="page"] { font-weight: 700; }
     .navbar-sip { background: var(--sip-primary-700); }
     .sip-app-layout { min-height: 100vh; display: flex; align-items: stretch; }
     .sip-sidebar {
@@ -161,10 +183,16 @@
       flex: 0 0 42px;
       place-items: center;
       border-radius: 50%;
-      color: var(--sip-primary-700);
-      background: var(--sip-gold);
-      font-size: .82rem;
-      font-weight: 600;
+      overflow: hidden;
+      background: #004B3D;
+    }
+    .sip-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .sip-brand-logo {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      border-radius: 10px;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .12));
     }
     .sip-nav-label {
       margin: 1.5rem .75rem .45rem;
@@ -404,6 +432,9 @@
       }
       .sip-mobile-nav a {
         flex: 1;
+        min-height: 44px;
+        display: grid;
+        align-content: center;
         padding: .5rem .25rem;
         border-radius: 11px;
         color: var(--sip-muted);
@@ -443,32 +474,52 @@
       .sip-kpi-card .kpi-icon { width: 40px; height: 40px; flex-basis: 40px; font-size: 1.1rem; }
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
     }
     @media (prefers-reduced-transparency: reduce) {
       .glass-card, .sip-card, .card, .sip-topbar, .sip-mobile-nav, .sip-guest-header {
         background: #F2F8F4;
       }
     }
+    @media (forced-colors: active) {
+      :focus-visible { outline: 3px solid Highlight; box-shadow: none; }
+      .sip-nav-link.active, .sip-mobile-nav a.active { border: 2px solid LinkText; }
+    }
   </style>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
   {% if user.is_authenticated %}
     <div class="sip-app-layout">
       <aside class="offcanvas-lg offcanvas-start sip-sidebar" tabindex="-1" id="sipSidebar" aria-labelledby="sipSidebarLabel">
         <div class="offcanvas-header d-lg-none">
           <a class="sip-brand" href="{% url 'dashboard' %}" id="sipSidebarLabel">
-            <span class="sip-brand-mark" aria-hidden="true">S</span><span>SIPUSTAKA</span>
+            <img class="sip-brand-logo" src="{% static 'images/sipustaka-logo.png' %}" alt=""><span>SIPUSTAKA</span>
           </a>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sipSidebar" aria-label="Tutup navigasi"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column p-3 p-lg-4">
           <a class="sip-brand mb-4 d-none d-lg-flex" href="{% url 'dashboard' %}">
-            <span class="sip-brand-mark" aria-hidden="true">S</span><span>SIPUSTAKA</span>
+            <img class="sip-brand-logo" src="{% static 'images/sipustaka-logo.png' %}" alt=""><span>SIPUSTAKA</span>
           </a>
           <div class="sip-user-card d-flex align-items-center gap-2 p-3">
-            <span class="sip-avatar" aria-hidden="true">{{ user.username|slice:":2"|upper }}</span>
+            <span class="sip-avatar" aria-hidden="true">
+              {% if user.role == 'administrator' %}
+                <img src="{% static 'images/avatar-administrator.svg' %}" alt="">
+              {% elif user.role == 'pustakawan' %}
+                <img src="{% static 'images/avatar-pustakawan.svg' %}" alt="">
+              {% elif user.role == 'kepala_perpustakaan' %}
+                <img src="{% static 'images/avatar-kepala-perpustakaan.svg' %}" alt="">
+              {% else %}
+                <img src="{% static 'images/avatar-anggota.svg' %}" alt="">
+              {% endif %}
+            </span>
             <span class="min-w-0">
               <span class="d-block fw-semibold text-truncate">{{ user.username }}</span>
               <span class="small text-secondary">
@@ -479,37 +530,41 @@
           <nav class="mt-2" aria-label="Navigasi utama">
             <div class="sip-nav-label">Menu utama</div>
             {% if user.role == 'anggota' %}
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_anggota' %}active{% endif %}" href="{% url 'dashboard_anggota' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'cari_buku' %}active{% endif %}" href="{% url 'cari_buku' %}"><i class="bi bi-search" aria-hidden="true"></i>Cari Buku</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'rekomendasi_buku' %}active{% endif %}" href="{% url 'rekomendasi_buku' %}"><i class="bi bi-stars" aria-hidden="true"></i>Rekomendasi</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'pinjaman_saya' %}active{% endif %}" href="{% url 'pinjaman_saya' %}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Pinjaman Saya</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'notifikasi_anggota' %}active{% endif %}" href="{% url 'notifikasi_anggota' %}"><i class="bi bi-bell" aria-hidden="true"></i>Notifikasi</a>
+                <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_anggota' %}active{% endif %}" href="{% url 'dashboard_anggota' %}" {% if request.resolver_match.url_name == 'dashboard_anggota' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+                <a class="sip-nav-link {% if request.resolver_match.url_name == 'cari_buku' %}active{% endif %}" href="{% url 'cari_buku' %}" {% if request.resolver_match.url_name == 'cari_buku' %}aria-current="page"{% endif %}><i class="bi bi-search" aria-hidden="true"></i>Cari Buku</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'rekomendasi_buku' %}active{% endif %}" href="{% url 'rekomendasi_buku' %}" {% if request.resolver_match.url_name == 'rekomendasi_buku' %}aria-current="page"{% endif %}><i class="bi bi-stars" aria-hidden="true"></i>Rekomendasi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'pinjaman_saya' %}active{% endif %}" href="{% url 'pinjaman_saya' %}" {% if request.resolver_match.url_name == 'pinjaman_saya' %}aria-current="page"{% endif %}><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Pinjaman Saya</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'notifikasi_anggota' %}active{% endif %}" href="{% url 'notifikasi_anggota' %}" {% if request.resolver_match.url_name == 'notifikasi_anggota' %}aria-current="page"{% endif %}><i class="bi bi-bell" aria-hidden="true"></i>Notifikasi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'feedback_umum' %}active{% endif %}" href="{% url 'feedback_umum' %}" {% if request.resolver_match.url_name == 'feedback_umum' %}aria-current="page"{% endif %}><i class="bi bi-chat-heart" aria-hidden="true"></i>Feedback & Tiket</a>
             {% elif user.role == 'pustakawan' %}
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_pustakawan' %}active{% endif %}" href="{% url 'dashboard_pustakawan' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}"><i class="bi bi-book" aria-hidden="true"></i>Kelola Buku</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}"><i class="bi bi-people" aria-hidden="true"></i>Kelola Anggota</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_reservasi' %}active{% endif %}" href="{% url 'kelola_reservasi' %}"><i class="bi bi-bookmark-check" aria-hidden="true"></i>Kelola Reservasi</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'laporan_operasional' %}active{% endif %}" href="{% url 'laporan_operasional' %}"><i class="bi bi-graph-up" aria-hidden="true"></i>Laporan Operasional</a>
+                <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_pustakawan' %}active{% endif %}" href="{% url 'dashboard_pustakawan' %}" {% if request.resolver_match.url_name == 'dashboard_pustakawan' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}" {% if request.resolver_match.url_name == 'kelola_buku' %}aria-current="page"{% endif %}><i class="bi bi-book" aria-hidden="true"></i>Kelola Buku</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}" {% if request.resolver_match.url_name == 'kelola_anggota' %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i>Kelola Anggota</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}" {% if request.resolver_match.url_name == 'kelola_transaksi' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_reservasi' %}active{% endif %}" href="{% url 'kelola_reservasi' %}" {% if request.resolver_match.url_name == 'kelola_reservasi' %}aria-current="page"{% endif %}><i class="bi bi-bookmark-check" aria-hidden="true"></i>Kelola Reservasi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'laporan_operasional' %}active{% endif %}" href="{% url 'laporan_operasional' %}" {% if request.resolver_match.url_name == 'laporan_operasional' %}aria-current="page"{% endif %}><i class="bi bi-graph-up" aria-hidden="true"></i>Laporan Operasional</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_feedback' %}active{% endif %}" href="{% url 'kelola_feedback' %}" {% if request.resolver_match.url_name == 'kelola_feedback' %}aria-current="page"{% endif %}><i class="bi bi-chat-square-text" aria-hidden="true"></i>Kelola Feedback</a>
             {% elif user.role == 'administrator' %}
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_administrator' %}active{% endif %}" href="{% url 'dashboard_administrator' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+                <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_administrator' %}active{% endif %}" href="{% url 'dashboard_administrator' %}" {% if request.resolver_match.url_name == 'dashboard_administrator' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
               <div class="sip-nav-label">Operasional</div>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}"><i class="bi bi-book" aria-hidden="true"></i>Kelola Buku</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}"><i class="bi bi-people" aria-hidden="true"></i>Kelola Anggota</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_reservasi' %}active{% endif %}" href="{% url 'kelola_reservasi' %}"><i class="bi bi-bookmark-check" aria-hidden="true"></i>Kelola Reservasi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}" {% if request.resolver_match.url_name == 'kelola_buku' %}aria-current="page"{% endif %}><i class="bi bi-book" aria-hidden="true"></i>Kelola Buku</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}" {% if request.resolver_match.url_name == 'kelola_anggota' %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i>Kelola Anggota</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}" {% if request.resolver_match.url_name == 'kelola_transaksi' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_reservasi' %}active{% endif %}" href="{% url 'kelola_reservasi' %}" {% if request.resolver_match.url_name == 'kelola_reservasi' %}aria-current="page"{% endif %}><i class="bi bi-bookmark-check" aria-hidden="true"></i>Kelola Reservasi</a>
               <div class="sip-nav-label">Administrasi</div>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_pengguna' %}active{% endif %}" href="{% url 'kelola_pengguna' %}"><i class="bi bi-person-gear" aria-hidden="true"></i>Kelola Pengguna</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'permintaan_reset' %}active{% endif %}" href="{% url 'permintaan_reset' %}"><i class="bi bi-key" aria-hidden="true"></i>Permintaan Reset</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'konfigurasi_sistem' %}active{% endif %}" href="{% url 'konfigurasi_sistem' %}"><i class="bi bi-sliders" aria-hidden="true"></i>Konfigurasi Sistem</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'log_aktivitas' %}active{% endif %}" href="{% url 'log_aktivitas' %}"><i class="bi bi-clock-history" aria-hidden="true"></i>Log Aktivitas</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_pengguna' %}active{% endif %}" href="{% url 'kelola_pengguna' %}" {% if request.resolver_match.url_name == 'kelola_pengguna' %}aria-current="page"{% endif %}><i class="bi bi-person-gear" aria-hidden="true"></i>Kelola Pengguna</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}" {% if request.resolver_match.url_name == 'dashboard_laporan' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'permintaan_reset' %}active{% endif %}" href="{% url 'permintaan_reset' %}" {% if request.resolver_match.url_name == 'permintaan_reset' %}aria-current="page"{% endif %}><i class="bi bi-key" aria-hidden="true"></i>Permintaan Reset</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'konfigurasi_sistem' %}active{% endif %}" href="{% url 'konfigurasi_sistem' %}" {% if request.resolver_match.url_name == 'konfigurasi_sistem' %}aria-current="page"{% endif %}><i class="bi bi-sliders" aria-hidden="true"></i>Konfigurasi Sistem</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'log_aktivitas' %}active{% endif %}" href="{% url 'log_aktivitas' %}" {% if request.resolver_match.url_name == 'log_aktivitas' %}aria-current="page"{% endif %}><i class="bi bi-clock-history" aria-hidden="true"></i>Log Aktivitas</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_feedback' %}active{% endif %}" href="{% url 'kelola_feedback' %}" {% if request.resolver_match.url_name == 'kelola_feedback' %}aria-current="page"{% endif %}><i class="bi bi-chat-square-text" aria-hidden="true"></i>Kelola Feedback</a>
             {% elif user.role == 'kepala_perpustakaan' %}
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}active{% endif %}" href="{% url 'dashboard_kepala_perpustakaan' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
+                <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}active{% endif %}" href="{% url 'dashboard_kepala_perpustakaan' %}" {% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}" {% if request.resolver_match.url_name == 'dashboard_laporan' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
+              <a class="sip-nav-link {% if request.resolver_match.url_name == 'kelola_feedback' %}active{% endif %}" href="{% url 'kelola_feedback' %}" {% if request.resolver_match.url_name == 'kelola_feedback' %}aria-current="page"{% endif %}><i class="bi bi-chat-square-text" aria-hidden="true"></i>Kelola Feedback</a>
             {% endif %}
             <div class="sip-nav-label">Akun</div>
-            <a class="sip-nav-link {% if request.resolver_match.url_name == 'profil_anggota' %}active{% endif %}" href="{% url 'profil_anggota' %}"><i class="bi bi-person-circle" aria-hidden="true"></i>Profil Saya</a>
+            <a class="sip-nav-link {% if request.resolver_match.url_name == 'profil_anggota' %}active{% endif %}" href="{% url 'profil_anggota' %}" {% if request.resolver_match.url_name == 'profil_anggota' %}aria-current="page"{% endif %}><i class="bi bi-person-circle" aria-hidden="true"></i>Profil Saya</a>
           </nav>
           <div class="mt-auto pt-4">
             <form method="post" action="{% url 'logout' %}">
@@ -522,7 +577,7 @@
       <div class="sip-main-column">
         <header class="sip-topbar">
           <div class="d-flex align-items-center gap-3">
-            <button class="btn btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sipSidebar" aria-controls="sipSidebar" aria-label="Buka navigasi"><i class="bi bi-list" aria-hidden="true"></i> Menu</button>
+            <button class="btn btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sipSidebar" aria-controls="sipSidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="bi bi-list" aria-hidden="true"></i> Menu</button>
             <span class="small text-secondary d-none d-sm-inline">Sistem Informasi Perpustakaan Kampus</span>
           </div>
           <div class="d-flex align-items-center gap-2">
@@ -542,40 +597,42 @@
     {% block guest_header %}
       <header class="sip-guest-header">
         <a class="sip-brand" href="{% url 'login' %}">
-          <span class="sip-brand-mark" aria-hidden="true">S</span><span>SIPUSTAKA</span>
+          <img class="sip-brand-logo" src="{% static 'images/sipustaka-logo.png' %}" alt=""><span>SIPUSTAKA</span>
         </a>
       </header>
     {% endblock %}
   {% endif %}
-  <main class="{% block main_class %}{% if user.is_authenticated %}sip-page-content{% else %}container py-4{% endif %}{% endblock %}">
+  <main id="main-content" tabindex="-1" class="{% block main_class %}{% if user.is_authenticated %}sip-page-content{% else %}container py-4{% endif %}{% endblock %}">
     {% if messages %}
-      {% for message in messages %}
-        <div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
-      {% endfor %}
+      <div aria-live="polite" aria-atomic="false">
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }}" {% if 'error' in message.tags %}role="alert"{% else %}role="status"{% endif %}>{{ message }}</div>
+        {% endfor %}
+      </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
   {% if user.is_authenticated %}
     <nav class="sip-mobile-nav" aria-label="Navigasi cepat">
       {% if user.role == 'anggota' %}
-        <a class="{% if request.resolver_match.url_name == 'dashboard_anggota' %}active{% endif %}" href="{% url 'dashboard_anggota' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-        <a class="{% if request.resolver_match.url_name == 'cari_buku' %}active{% endif %}" href="{% url 'cari_buku' %}"><i class="bi bi-search" aria-hidden="true"></i>Cari Buku</a>
-        <a class="{% if request.resolver_match.url_name == 'rekomendasi_buku' %}active{% endif %}" href="{% url 'rekomendasi_buku' %}"><i class="bi bi-stars" aria-hidden="true"></i>Rekomendasi</a>
-        <a class="{% if request.resolver_match.url_name == 'pinjaman_saya' %}active{% endif %}" href="{% url 'pinjaman_saya' %}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Pinjaman</a>
-        <a class="{% if request.resolver_match.url_name == 'profil_anggota' %}active{% endif %}" href="{% url 'profil_anggota' %}"><i class="bi bi-person-circle" aria-hidden="true"></i>Profil</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_anggota' %}active{% endif %}" href="{% url 'dashboard_anggota' %}" {% if request.resolver_match.url_name == 'dashboard_anggota' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+        <a class="{% if request.resolver_match.url_name == 'cari_buku' %}active{% endif %}" href="{% url 'cari_buku' %}" {% if request.resolver_match.url_name == 'cari_buku' %}aria-current="page"{% endif %}><i class="bi bi-search" aria-hidden="true"></i>Cari Buku</a>
+        <a class="{% if request.resolver_match.url_name == 'rekomendasi_buku' %}active{% endif %}" href="{% url 'rekomendasi_buku' %}" {% if request.resolver_match.url_name == 'rekomendasi_buku' %}aria-current="page"{% endif %}><i class="bi bi-stars" aria-hidden="true"></i>Rekomendasi</a>
+        <a class="{% if request.resolver_match.url_name == 'pinjaman_saya' %}active{% endif %}" href="{% url 'pinjaman_saya' %}" {% if request.resolver_match.url_name == 'pinjaman_saya' %}aria-current="page"{% endif %}><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Pinjaman</a>
+        <a class="{% if request.resolver_match.url_name == 'profil_anggota' %}active{% endif %}" href="{% url 'profil_anggota' %}" {% if request.resolver_match.url_name == 'profil_anggota' %}aria-current="page"{% endif %}><i class="bi bi-person-circle" aria-hidden="true"></i>Profil</a>
       {% elif user.role == 'pustakawan' %}
-        <a class="{% if request.resolver_match.url_name == 'dashboard_pustakawan' %}active{% endif %}" href="{% url 'dashboard_pustakawan' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-        <a class="{% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}"><i class="bi bi-book" aria-hidden="true"></i>Buku</a>
-        <a class="{% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}"><i class="bi bi-people" aria-hidden="true"></i>Anggota</a>
-        <a class="{% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_pustakawan' %}active{% endif %}" href="{% url 'dashboard_pustakawan' %}" {% if request.resolver_match.url_name == 'dashboard_pustakawan' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+        <a class="{% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}" {% if request.resolver_match.url_name == 'kelola_buku' %}aria-current="page"{% endif %}><i class="bi bi-book" aria-hidden="true"></i>Buku</a>
+        <a class="{% if request.resolver_match.url_name == 'kelola_anggota' %}active{% endif %}" href="{% url 'kelola_anggota' %}" {% if request.resolver_match.url_name == 'kelola_anggota' %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i>Anggota</a>
+        <a class="{% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}" {% if request.resolver_match.url_name == 'kelola_transaksi' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
       {% elif user.role == 'administrator' %}
-        <a class="{% if request.resolver_match.url_name == 'dashboard_administrator' %}active{% endif %}" href="{% url 'dashboard_administrator' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-        <a class="{% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}"><i class="bi bi-book" aria-hidden="true"></i>Buku</a>
-        <a class="{% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
-        <a class="{% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_administrator' %}active{% endif %}" href="{% url 'dashboard_administrator' %}" {% if request.resolver_match.url_name == 'dashboard_administrator' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+        <a class="{% if request.resolver_match.url_name == 'kelola_buku' %}active{% endif %}" href="{% url 'kelola_buku' %}" {% if request.resolver_match.url_name == 'kelola_buku' %}aria-current="page"{% endif %}><i class="bi bi-book" aria-hidden="true"></i>Buku</a>
+        <a class="{% if request.resolver_match.url_name == 'kelola_transaksi' %}active{% endif %}" href="{% url 'kelola_transaksi' %}" {% if request.resolver_match.url_name == 'kelola_transaksi' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transaksi</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}" {% if request.resolver_match.url_name == 'dashboard_laporan' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
       {% elif user.role == 'kepala_perpustakaan' %}
-        <a class="{% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}active{% endif %}" href="{% url 'dashboard_kepala_perpustakaan' %}"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
-        <a class="{% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}active{% endif %}" href="{% url 'dashboard_kepala_perpustakaan' %}" {% if request.resolver_match.url_name == 'dashboard_kepala_perpustakaan' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>Dashboard</a>
+        <a class="{% if request.resolver_match.url_name == 'dashboard_laporan' %}active{% endif %}" href="{% url 'dashboard_laporan' %}" {% if request.resolver_match.url_name == 'dashboard_laporan' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i>Laporan</a>
       {% endif %}
     </nav>
     </div>
@@ -583,6 +640,18 @@
   {% endif %}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
+    (function () {
+      const sidebar = document.getElementById('sipSidebar');
+      const sidebarToggle = document.querySelector('[data-bs-target="#sipSidebar"][data-bs-toggle="offcanvas"]');
+      if (sidebar && sidebarToggle) {
+        sidebar.addEventListener('shown.bs.offcanvas', function () {
+          sidebarToggle.setAttribute('aria-expanded', 'true');
+        });
+        sidebar.addEventListener('hidden.bs.offcanvas', function () {
+          sidebarToggle.setAttribute('aria-expanded', 'false');
+        });
+      }
+    }());
     document.addEventListener('error', function (event) {
       const image = event.target;
       if (image instanceof HTMLImageElement && image.hasAttribute('data-book-cover')) {

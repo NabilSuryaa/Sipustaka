@@ -269,6 +269,34 @@ class LogAktivitas(models.Model):
         return f'{self.kategori}: {self.tindakan} ({self.username or "anonim"})'
 
 
+class NotifikasiAnggota(models.Model):
+    KATEGORI_CHOICES = (
+        ('peminjaman', 'Peminjaman'),
+        ('reservasi', 'Reservasi'),
+        ('denda', 'Denda'),
+    )
+
+    id_notifikasi = models.AutoField(primary_key=True)
+    id_anggota = models.ForeignKey(
+        Anggota,
+        on_delete=models.CASCADE,
+        db_column='id_anggota',
+        db_constraint=False,
+        related_name='notifikasi',
+    )
+    kategori = models.CharField(max_length=20, choices=KATEGORI_CHOICES)
+    judul = models.CharField(max_length=160)
+    pesan = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'notifikasi_anggota'
+        ordering = ('-created_at', '-id_notifikasi')
+
+    def __str__(self):
+        return f'{self.judul} ({self.id_anggota})'
+
+
 class Reservasi(models.Model):
     STATUS_CHOICES = (
         ('menunggu', 'Menunggu buku kembali'),
@@ -304,3 +332,91 @@ class Reservasi(models.Model):
 
     def __str__(self):
         return f'Reservasi {self.id_reservasi} - {self.id_buku}'
+
+
+class Feedback(models.Model):
+    KATEGORI_CHOICES = (
+        ('umum', 'Layanan umum'),
+        ('fitur', 'Fitur aplikasi'),
+        ('pelayanan', 'Pelayanan'),
+        ('perpustakaan', 'Fasilitas perpustakaan'),
+        ('keluhan', 'Keluhan'),
+        ('saran', 'Saran'),
+        ('pinjam', 'Peminjaman'),
+        ('pengembalian', 'Pengembalian'),
+    )
+    STATUS_CHOICES = (
+        ('baru', 'Baru'),
+        ('diproses', 'Diproses'),
+        ('menunggu', 'Menunggu balasan'),
+        ('selesai', 'Selesai'),
+        ('dibatalkan', 'Dibatalkan'),
+    )
+    PRIORITAS_CHOICES = (
+        ('rendah', 'Rendah'),
+        ('normal', 'Normal'),
+        ('tinggi', 'Tinggi'),
+    )
+
+    kode_tiket = models.CharField(max_length=24, unique=True)
+    id_anggota = models.ForeignKey(
+        Anggota, on_delete=models.SET_NULL, db_column='id_anggota',
+        db_constraint=False, null=True, blank=True, related_name='feedback',
+    )
+    id_buku = models.ForeignKey(
+        Buku, on_delete=models.SET_NULL, db_column='id_buku',
+        db_constraint=False, null=True, blank=True, related_name='feedback',
+    )
+    nama = models.CharField(max_length=255, blank=True)
+    email = models.EmailField(max_length=255, blank=True)
+    kategori = models.CharField(max_length=20, choices=KATEGORI_CHOICES, default='umum')
+    pesan = models.TextField()
+    rating = models.PositiveSmallIntegerField(null=True, blank=True)
+    lampiran = models.FileField(upload_to='feedback/', null=True, blank=True)
+    anonim = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='baru')
+    prioritas = models.CharField(max_length=10, choices=PRIORITAS_CHOICES, default='normal')
+    tanggapan_admin = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'feedback'
+        ordering = ('-created_at',)
+
+    def __str__(self):
+        return f'{self.kode_tiket} - {self.get_status_display()}'
+
+
+class UlasanBuku(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Menunggu moderasi'),
+        ('publik', 'Publik'),
+        ('ditolak', 'Ditolak'),
+    )
+
+    id_anggota = models.ForeignKey(
+        Anggota, on_delete=models.CASCADE, db_column='id_anggota',
+        db_constraint=False, related_name='ulasan_buku',
+    )
+    id_buku = models.ForeignKey(
+        Buku, on_delete=models.CASCADE, db_column='id_buku',
+        db_constraint=False, related_name='ulasan_buku',
+    )
+    rating = models.PositiveSmallIntegerField()
+    komentar = models.TextField()
+    terverifikasi = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='publik')
+    jumlah_laporan = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'ulasan_buku'
+        ordering = ('-created_at',)
+        constraints = [
+            models.UniqueConstraint(fields=('id_anggota', 'id_buku'), name='unique_ulasan_anggota_buku'),
+        ]
+
+    def __str__(self):
+        return f'{self.id_buku.judul}: {self.rating}/5'

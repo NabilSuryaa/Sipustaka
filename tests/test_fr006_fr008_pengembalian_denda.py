@@ -9,6 +9,7 @@ from katalog.models import (
     Anggota,
     Buku,
     KonfigurasiSistem,
+    NotifikasiAnggota,
     Peminjaman,
     Reservasi,
     Users,
@@ -113,6 +114,11 @@ class PengembalianDendaTests(TransactionTestCase):
 
         pinjaman.refresh_from_db()
         self.assertEqual(pinjaman.denda, 3000)
+        notifikasi = NotifikasiAnggota.objects.get(
+            id_anggota=self.anggota,
+            kategori='denda',
+        )
+        self.assertIn('Rp 3.000', notifikasi.pesan)
 
     def test_denda_tidak_melebihi_batas_per_buku(self):
         pinjaman, _ = self.buat_pinjaman(hari_telat=100)
@@ -165,6 +171,13 @@ class PengembalianDendaTests(TransactionTestCase):
             timezone.localdate() + timedelta(days=3),
         )
         self.assertEqual(buku.jumlah_tersedia, 0)
+        self.client.force_login(
+            self.user_anggota,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+        response = self.client.get(reverse('notifikasi_anggota'))
+        self.assertContains(response, 'Reservasi siap diambil')
+        self.assertContains(response, buku.judul)
 
     def test_anggota_tidak_boleh_memproses_pengembalian(self):
         pinjaman, _ = self.buat_pinjaman()

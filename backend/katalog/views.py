@@ -11,8 +11,6 @@ from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.paginator import Paginator
 from django.core.mail import send_mail
@@ -20,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Avg
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -32,6 +30,7 @@ from .auth_backends import MemberAuthenticationBackend
 from .decorators import RoleRequiredMixin, role_required
 from .forms import (
     LoginForm,
+    AdminSetPasswordForm,
     MemberRegistrationForm,
     PasswordResetConfirmForm,
     PasswordResetRequestForm,
@@ -43,11 +42,14 @@ from .models import (
     KonfigurasiSistem,
     LoginAttempt,
     LogAktivitas,
+    NotifikasiAnggota,
     PasswordResetRequest,
     Peminjaman,
     PermintaanPeminjaman,
     Reservasi,
     Users,
+    Feedback,
+    UlasanBuku,
 )
 from .tokens import password_reset_token
 
@@ -75,6 +77,20 @@ def _log_activity(request, category, action, detail=''):
     )
 
 
+def _buat_notifikasi_anggota(anggota, kategori, judul, pesan):
+    konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
+    if not konfigurasi.notifikasi_dalam_aplikasi:
+        return
+    if kategori == 'reservasi' and not konfigurasi.notifikasi_reservasi:
+        return
+    NotifikasiAnggota.objects.create(
+        id_anggota=anggota,
+        kategori=kategori,
+        judul=judul,
+        pesan=pesan,
+    )
+
+
 def _dashboard_url(user):
     return reverse(ROLE_DASHBOARDS[user.role])
 
@@ -89,7 +105,7 @@ def _member_for_password_reset(user):
     return None
 
 
-def _password_reset_target(identifier):
+def _password_reset_account(identifier):
     username_matches = list(Users.objects.filter(username__iexact=identifier)[:2])
     if len(username_matches) > 1:
         return None, None
@@ -97,7 +113,10 @@ def _password_reset_target(identifier):
         user = username_matches[0]
         if user.role != 'anggota':
             return None, None
-        member = _member_for_password_reset(user)
+        member = Anggota.objects.filter(
+            id_user=user,
+            status_aktif=1,
+        ).first()
         return (user, member) if member else (None, None)
 
     members = list(
@@ -111,9 +130,77 @@ def _password_reset_target(identifier):
         return None, None
     member = members[0]
     user = member.id_user
-    if user.role != 'anggota' or not member.email or not member.email.strip():
+    if user.role != 'anggota':
         return None, None
     return user, member
+
+
+def _password_reset_member_for_admin(identifier):
+    user, member = _password_reset_account(identifier)
+    if member:
+        return member
+    if Users.objects.filter(username__iexact=identifier).exists():
+        return None
+
+    members = list(
+        Anggota.objects.filter(status_aktif=1).filter(
+            Q(kode_anggota__iexact=identifier)
+            | Q(email__iexact=identifier)
+            | Q(nama__iexact=identifier)
+        ).select_related('id_user')[:2]
+    )
+    if len(members) != 1:
+        return None
+    member = members[0]
+    if member.id_user and member.id_user.role != 'anggota':
+        return None
+    return member
+
+
+def _password_reset_target(identifier):
+    user, member = _password_reset_account(identifier)
+    if not user or not member or not member.email or not member.email.strip():
+        return None, None
+    return user, member
+
+
+def _send_password_reset_email(request, user, member):
+    uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
+    reset_url = request.build_absolute_uri(reverse(
+        'password_reset_confirm',
+        kwargs={
+            'uidb64': uidb64,
+            'token': password_reset_token.make_token(user),
+        },
+    ))
+    message = (
+        'Untuk mengatur ulang kata sandi SIPUSTAKA, buka tautan berikut:\n\n'
+        f'{reset_url}\n\n'
+        'Tautan ini hanya dapat digunakan sekali dan berlaku selama 3 hari. '
+        'Jika Anda tidak meminta reset kata sandi, abaikan email ini.'
+    )
+    try:
+        sent = send_mail(
+            'Reset kata sandi SIPUSTAKA',
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [member.email.strip()],
+            fail_silently=False,
+        )
+    except (SMTPException, OSError):
+        logger.exception('Password reset email delivery failed.')
+        return False
+    if not sent:
+        logger.error('Password reset email backend did not send a message.')
+        return False
+    return True
+
+
+def _mark_reset_requests_processed(identifier):
+    PasswordResetRequest.objects.filter(
+        identifier__iexact=identifier,
+        status='pending',
+    ).update(status='processed')
 
 
 def _reset_user_from_uid(uidb64):
@@ -216,37 +303,8 @@ def password_reset_request(request):
         reset_request = form.save()
         identifier = form.cleaned_data['identifier'].strip()
         user, member = _password_reset_target(identifier)
-        if user and member:
-            uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
-            reset_url = request.build_absolute_uri(reverse(
-                'password_reset_confirm',
-                kwargs={
-                    'uidb64': uidb64,
-                    'token': password_reset_token.make_token(user),
-                },
-            ))
-            message = (
-                'Untuk mengatur ulang kata sandi SIPUSTAKA, buka tautan berikut:\n\n'
-                f'{reset_url}\n\n'
-                'Tautan ini hanya dapat digunakan sekali dan berlaku selama 3 hari. '
-                'Jika Anda tidak meminta reset kata sandi, abaikan email ini.'
-            )
-            try:
-                sent = send_mail(
-                    'Reset kata sandi SIPUSTAKA',
-                    message,
-                    settings.DEFAULT_FROM_EMAIL,
-                    [member.email.strip()],
-                    fail_silently=False,
-                )
-            except (SMTPException, OSError):
-                logger.exception('Password reset email delivery failed.')
-            else:
-                if sent:
-                    reset_request.status = 'processed'
-                    reset_request.save(update_fields=('status',))
-                else:
-                    logger.error('Password reset email backend did not send a message.')
+        if user and member and _send_password_reset_email(request, user, member):
+            _mark_reset_requests_processed(identifier)
         _log_activity(
             request,
             'Akun',
@@ -462,6 +520,9 @@ def detail_buku(request, id_buku):
 
     from ml.serupa import daftar_buku_serupa
     buku_serupa = daftar_buku_serupa(buku.id_buku)
+    ulasan = UlasanBuku.objects.filter(id_buku=buku, status='publik').select_related('id_anggota')
+    rata_ulasan = ulasan.aggregate(rata=Avg('rating'))['rata'] or 0
+    ulasan_saya = ulasan.filter(id_anggota=anggota).first() if anggota else None
     return render(request, 'katalog/detail_buku.html', {
         'buku': buku,
         'reservasi_aktif': my_reservation,
@@ -470,6 +531,10 @@ def detail_buku(request, id_buku):
         'jumlah_reservasi': active_reservations.count(),
         'perkiraan_kembali': perkiraan_kembali,
         'buku_serupa': buku_serupa,
+        'ulasan_buku': ulasan[:20],
+        'rata_ulasan': rata_ulasan,
+        'jumlah_ulasan': ulasan.count(),
+        'ulasan_saya': ulasan_saya,
     })
 
 
@@ -573,12 +638,32 @@ def rekomendasi_buku(request):
             'kecocokan': kecocokan,
         })
 
-    minat = minat_utama(service, anggota.id_anggota) if ada_riwayat else []
+    ada_rekomendasi_personal = bool(rekomendasi_items)
+    if len(rekomendasi_items) < konfigurasi.jumlah_rekomendasi:
+        ids_sudah_direkomendasikan = [item['buku'].id_buku for item in rekomendasi_items]
+        buku_pelengkap = (
+            Buku.objects
+            .exclude(id_buku__in=ids_sudah_direkomendasikan)
+            .order_by('-times_borrowed', 'judul', 'id_buku')
+        )
+        for buku in buku_pelengkap[:konfigurasi.jumlah_rekomendasi - len(rekomendasi_items)]:
+            rekomendasi_items.append({
+                'buku': buku,
+                'alasan_judul': '',
+                'kecocokan': None,
+            })
+
+    sumber_rekomendasi = (
+        'riwayat' if ada_riwayat and ada_rekomendasi_personal
+        else 'katalog' if ada_riwayat
+        else 'populer'
+    )
+    minat = minat_utama(service, anggota.id_anggota) if sumber_rekomendasi == 'riwayat' else []
     _log_activity(request, 'Rekomendasi', 'Membuka rekomendasi')
 
     return render(request, 'katalog/rekomendasi.html', {
         'rekomendasi_items': rekomendasi_items,
-        'recommendation_source': 'riwayat' if ada_riwayat else 'populer',
+        'recommendation_source': sumber_rekomendasi,
         'minat_utama': minat,
     })
 
@@ -648,14 +733,18 @@ def notifikasi_anggota(request):
     ).select_related('id_buku').order_by('pickup_deadline')
     if not konfigurasi.notifikasi_reservasi:
         reservasi_siap = reservasi_siap.none()
+    notifikasi = NotifikasiAnggota.objects.filter(
+        id_anggota=anggota,
+    )[:50]
     return render(request, 'katalog/notifikasi_anggota.html', {
         'pinjaman': pinjaman,
         'reservasi_siap': reservasi_siap,
+        'notifikasi': notifikasi,
         'hari_ini': hari_ini,
     })
 
 
-@login_required
+@role_required(*ROLE_DASHBOARDS.keys())
 def profil_anggota(request):
     anggota = Anggota.objects.filter(id_user=request.user).first()
 
@@ -762,7 +851,7 @@ def _catat_peminjaman(request, anggota, buku, permintaan=None):
         messages.error(request, 'Anggota sudah mencapai batas jumlah buku pinjaman.')
         return False
 
-    Peminjaman.objects.create(
+    pinjaman = Peminjaman.objects.create(
         kode_transaksi=uuid4().hex[:16].upper(),
         id_anggota=anggota,
         id_buku=buku,
@@ -787,6 +876,13 @@ def _catat_peminjaman(request, anggota, buku, permintaan=None):
         permintaan.status = 'disetujui'
         permintaan.processed_at = timezone.now()
         permintaan.save(update_fields=('status', 'processed_at'))
+    _buat_notifikasi_anggota(
+        anggota,
+        'peminjaman',
+        'Permintaan peminjaman disetujui' if permintaan else 'Peminjaman dicatat',
+        f'Peminjaman buku "{buku.judul}" berhasil dicatat. '
+        f'Batas pengembalian: {pinjaman.tanggal_jatuh_tempo:%d-%m-%Y}.',
+    )
     _log_activity(request, 'Transaksi', 'Memproses peminjaman', buku.judul)
     return True
 
@@ -871,6 +967,12 @@ def tolak_permintaan_peminjaman(request, id_permintaan):
         permintaan.status = 'ditolak'
         permintaan.processed_at = timezone.now()
         permintaan.save(update_fields=('status', 'processed_at'))
+        _buat_notifikasi_anggota(
+            permintaan.id_anggota,
+            'peminjaman',
+            'Permintaan peminjaman ditolak',
+            f'Permintaan peminjaman buku "{permintaan.id_buku.judul}" ditolak oleh petugas.',
+        )
 
     messages.success(request, 'Permintaan peminjaman berhasil ditolak.')
     return redirect('kelola_transaksi')
@@ -950,6 +1052,22 @@ def proses_pengembalian(request, id_peminjaman):
         else:
             buku.jumlah_tersedia = min(buku.jumlah_total, buku.jumlah_tersedia + 1)
         buku.save(update_fields=('jumlah_tersedia',))
+        if pinjaman.denda > 0:
+            jumlah_denda = f'{pinjaman.denda:,.0f}'.replace(',', '.')
+            _buat_notifikasi_anggota(
+                pinjaman.id_anggota,
+                'denda',
+                'Denda keterlambatan dikenakan',
+                f'Pengembalian buku "{buku.judul}" tercatat terlambat '
+                f'{hari_terlambat} hari. Denda: Rp {jumlah_denda}.',
+            )
+        else:
+            _buat_notifikasi_anggota(
+                pinjaman.id_anggota,
+                'peminjaman',
+                'Buku berhasil dikembalikan',
+                f'Pengembalian buku "{buku.judul}" berhasil dicatat tanpa denda.',
+            )
         _log_activity(request, 'Transaksi', 'Memproses pengembalian', pinjaman.kode_transaksi)
 
     if reservasi_siap:
@@ -1040,6 +1158,17 @@ def batalkan_reservasi(request, id_reservasi):
         )
         reservasi.status = 'kedaluwarsa' if tandai_kedaluwarsa else 'dibatalkan'
         reservasi.save(update_fields=('status',))
+        if request.user.role != 'anggota':
+            _buat_notifikasi_anggota(
+                reservasi.id_anggota,
+                'reservasi',
+                'Reservasi kedaluwarsa' if tandai_kedaluwarsa else 'Reservasi dibatalkan',
+                (
+                    f'Masa pengambilan buku "{buku.judul}" telah berakhir.'
+                    if tandai_kedaluwarsa
+                    else f'Reservasi buku "{buku.judul}" dibatalkan oleh petugas.'
+                ),
+            )
         if was_ready:
             konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
             next_reservation = (
@@ -1142,6 +1271,31 @@ def ubah_peran_pengguna(request, id_user):
 
 
 @role_required('administrator')
+@require_POST
+def atur_kata_sandi_pengguna(request, id_user):
+    user = get_object_or_404(Users, id_user=id_user)
+    if user == request.user:
+        messages.error(request, 'Gunakan halaman Profil Saya untuk mengubah kata sandi akun sendiri.')
+        return redirect('kelola_pengguna')
+
+    form = AdminSetPasswordForm(request.POST, user=user)
+    if not form.is_valid():
+        errors = ' '.join(
+            error
+            for field_errors in form.errors.values()
+            for error in field_errors
+        )
+        messages.error(request, errors)
+        return redirect('kelola_pengguna')
+
+    user.set_password(form.cleaned_data['password1'])
+    user.save(update_fields=('password',))
+    _log_activity(request, 'Akun', 'Mengatur kata sandi pengguna', user.username)
+    messages.success(request, f'Kata sandi pengguna "{user.username}" berhasil diperbarui.')
+    return redirect('kelola_pengguna')
+
+
+@role_required('administrator')
 def permintaan_reset(request):
     query = request.GET.get('q', '').strip()
     status = request.GET.get('status', '').strip()
@@ -1161,10 +1315,98 @@ def permintaan_reset(request):
 @require_POST
 def tandai_reset_diproses(request, id_request):
     reset_request = get_object_or_404(PasswordResetRequest, pk=id_request)
-    reset_request.status = 'processed'
-    reset_request.save(update_fields=('status',))
+    if reset_request.status != 'pending':
+        messages.info(request, 'Permintaan reset ini sudah diproses sebelumnya.')
+        return redirect('permintaan_reset')
+
+    user, member = _password_reset_target(reset_request.identifier)
+    if not user or not member:
+        messages.error(
+            request,
+            'Akun aktif dengan email terdaftar tidak ditemukan. Verifikasi identitas, '
+            'lalu gunakan reset sandi manual jika akun sudah terhubung.',
+        )
+        return redirect('permintaan_reset')
+    if not _send_password_reset_email(request, user, member):
+        messages.error(
+            request,
+            'Tautan reset gagal dikirim. Permintaan tetap menunggu; periksa konfigurasi email '
+            'atau gunakan reset sandi manual setelah identitas diverifikasi.',
+        )
+        return redirect('permintaan_reset')
+
+    _mark_reset_requests_processed(reset_request.identifier)
     _log_activity(request, 'Akun', 'Memproses permintaan reset', reset_request.identifier)
-    messages.success(request, 'Permintaan ditandai sudah diproses.')
+    messages.success(
+        request,
+        'Tautan reset sudah dikirim ke email terdaftar. Permintaan ditandai sudah diproses.',
+    )
+    return redirect('permintaan_reset')
+
+
+@role_required('administrator')
+@require_POST
+def reset_password_request_manual(request, id_request):
+    reset_request = get_object_or_404(PasswordResetRequest, pk=id_request)
+    if reset_request.status != 'pending':
+        messages.info(request, 'Permintaan reset ini sudah diproses sebelumnya.')
+        return redirect('permintaan_reset')
+
+    member = _password_reset_member_for_admin(reset_request.identifier)
+    if not member:
+        messages.error(
+            request,
+            'Data anggota aktif tidak ditemukan atau identitasnya tidak unik. Periksa kode '
+            'anggota dan verifikasi identitas sebelum mengatur sandi.',
+        )
+        return redirect('permintaan_reset')
+    user = member.id_user
+    if user is None:
+        username = member.kode_anggota.strip()
+        if not username or Users.objects.filter(username__iexact=username).exists():
+            messages.error(
+                request,
+                'Akun dengan kode anggota ini sudah digunakan atau kodenya kosong. '
+                'Periksa akun pengguna sebelum melanjutkan.',
+            )
+            return redirect('permintaan_reset')
+        user = Users(username=username, role='anggota')
+    elif user.role != 'anggota':
+        messages.error(request, 'Data anggota terhubung ke akun dengan peran yang tidak sesuai.')
+        return redirect('permintaan_reset')
+    if user == request.user:
+        messages.error(request, 'Gunakan halaman Profil Saya untuk mengubah kata sandi akun sendiri.')
+        return redirect('permintaan_reset')
+
+    form = AdminSetPasswordForm(request.POST, user=user)
+    if not form.is_valid():
+        errors = ' '.join(
+            error
+            for field_errors in form.errors.values()
+            for error in field_errors
+        )
+        messages.error(request, errors)
+        return redirect('permintaan_reset')
+
+    with transaction.atomic():
+        if member.id_user is None:
+            user = Users.objects.create_user(
+                username=member.kode_anggota.strip(),
+                password=form.cleaned_data['password1'],
+                role='anggota',
+            )
+            member.id_user = user
+            member.save(update_fields=('id_user',))
+        else:
+            user.set_password(form.cleaned_data['password1'])
+            user.save(update_fields=('password',))
+        _mark_reset_requests_processed(reset_request.identifier)
+        _log_activity(request, 'Akun', 'Mengatur ulang kata sandi dari permintaan', user.username)
+    messages.success(
+        request,
+        f'Akun anggota "{member.kode_anggota}" siap digunakan. Sampaikan username dan sandi '
+        'sementara melalui kanal yang aman, lalu minta anggota mengganti sandi setelah masuk.',
+    )
     return redirect('permintaan_reset')
 
 
@@ -1485,8 +1727,10 @@ def tambah_anggota(request):
         if not kode_anggota or not nama:
             messages.error(request, 'NIM/NIP dan nama wajib diisi.')
             return redirect('kelola_anggota')
-        if len(password) < 8:
-            messages.error(request, 'Kata sandi awal harus terdiri dari minimal 8 karakter.')
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
             return redirect('kelola_anggota')
         if (
             Anggota.objects.filter(kode_anggota=kode_anggota).exists()
@@ -1496,10 +1740,10 @@ def tambah_anggota(request):
             return redirect('kelola_anggota')
 
         with transaction.atomic():
-            user_baru = Users.objects.create(
+            user_baru = Users.objects.create_user(
                 username=kode_anggota,
-                password_hash=make_password(password),
-                role='anggota'
+                password=password,
+                role='anggota',
             )
             Anggota.objects.create(
                 id_user=user_baru,
@@ -1689,4 +1933,210 @@ def ekspor_laporan_csv(request):
             buku.jumlah_total,
         ])
 
+    return response
+
+
+def feedback_umum(request):
+    anggota = None
+    if request.user.is_authenticated:
+        anggota = Anggota.objects.filter(id_user=request.user).first()
+
+    if request.method == 'POST':
+        rating = request.POST.get('rating', '').strip()
+        rating = int(rating) if rating.isdigit() and 1 <= int(rating) <= 5 else None
+        kategori = request.POST.get('kategori', 'umum')
+        pesan = request.POST.get('pesan', '').strip()
+        if len(pesan) < 5:
+            messages.error(request, 'Pesan feedback minimal 5 karakter.')
+        else:
+            tiket = f'TKT-{timezone.now():%Y%m%d}-{uuid4().hex[:6].upper()}'
+            feedback = Feedback.objects.create(
+                kode_tiket=tiket,
+                id_anggota=anggota,
+                nama='' if anggota else request.POST.get('nama', '').strip(),
+                email='' if anggota else request.POST.get('email', '').strip(),
+                kategori=kategori if kategori in dict(Feedback.KATEGORI_CHOICES) else 'umum',
+                pesan=pesan,
+                rating=rating,
+                lampiran=request.FILES.get('lampiran'),
+                anonim=request.POST.get('anonim') == 'on',
+            )
+            if anggota:
+                _buat_notifikasi_anggota(
+                    anggota, 'peminjaman', 'Feedback telah diterima',
+                    f'Tiket {tiket} berhasil dibuat dan akan ditinjau oleh petugas.',
+                )
+            _log_activity(request, 'Feedback', 'Mengirim feedback', f'{tiket}: {kategori}')
+            messages.success(request, f'Feedback berhasil dikirim. Nomor tiket: {tiket}')
+            return redirect('feedback_umum')
+
+    riwayat = Feedback.objects.filter(id_anggota=anggota).order_by('-created_at') if anggota else Feedback.objects.none()
+    return render(request, 'katalog/feedback_umum.html', {'anggota': anggota, 'riwayat': riwayat})
+
+
+@require_POST
+def quick_feedback(request):
+    nilai = request.POST.get('nilai', '').strip()
+    pertanyaan = request.POST.get('pertanyaan', 'Kepuasan layanan')
+    if nilai not in {'baik', 'cukup', 'tidak_puas'}:
+        messages.error(request, 'Pilihan feedback tidak valid.')
+        return redirect(request.META.get('HTTP_REFERER') or 'dashboard')
+
+    rating = {'baik': 5, 'cukup': 3, 'tidak_puas': 1}[nilai]
+    anggota = Anggota.objects.filter(id_user=request.user).first() if request.user.is_authenticated else None
+    Feedback.objects.create(
+        kode_tiket=f'QK-{timezone.now():%Y%m%d}-{uuid4().hex[:6].upper()}',
+        id_anggota=anggota,
+        kategori='umum',
+        pesan=f'Quick feedback: {pertanyaan}',
+        rating=rating,
+        anonim=request.POST.get('anonim') == 'on',
+    )
+    messages.success(request, 'Terima kasih atas feedback singkatmu.')
+    return redirect(request.META.get('HTTP_REFERER') or 'dashboard')
+
+
+@role_required('anggota')
+@require_POST
+def tambah_ulasan_buku(request, id_buku):
+    buku = get_object_or_404(Buku, pk=id_buku)
+    anggota = get_object_or_404(Anggota, id_user=request.user)
+    try:
+        rating = int(request.POST.get('rating', '0'))
+    except (TypeError, ValueError):
+        rating = 0
+    komentar = request.POST.get('komentar', '').strip()
+    if rating not in range(1, 6) or len(komentar) < 3:
+        messages.error(request, 'Rating dan komentar ulasan wajib diisi.')
+        return redirect('detail_buku', id_buku=id_buku)
+
+    pernah_meminjam = Peminjaman.objects.filter(id_anggota=anggota, id_buku=buku).exists()
+    UlasanBuku.objects.update_or_create(
+        id_anggota=anggota,
+        id_buku=buku,
+        defaults={
+            'rating': rating,
+            'komentar': komentar,
+            'terverifikasi': pernah_meminjam,
+            'status': 'publik',
+        },
+    )
+    _log_activity(request, 'Feedback', 'Menulis ulasan buku', buku.judul)
+    messages.success(request, 'Ulasan buku berhasil disimpan.')
+    return redirect('detail_buku', id_buku=id_buku)
+
+
+@role_required('anggota')
+@require_POST
+def laporkan_ulasan(request, id_ulasan):
+    ulasan = get_object_or_404(UlasanBuku, pk=id_ulasan)
+    ulasan.jumlah_laporan += 1
+    if ulasan.jumlah_laporan >= 3:
+        ulasan.status = 'pending'
+    ulasan.save(update_fields=['jumlah_laporan', 'status'])
+    messages.success(request, 'Laporan ulasan telah diteruskan untuk moderasi.')
+    return redirect('detail_buku', id_buku=ulasan.id_buku_id)
+
+
+@role_required('pustakawan', 'administrator', 'kepala_perpustakaan')
+def kelola_feedback(request):
+    status = request.GET.get('status', '').strip()
+    kategori = request.GET.get('kategori', '').strip()
+    prioritas = request.GET.get('prioritas', '').strip()
+    search = request.GET.get('q', '').strip()
+    feedback_list = Feedback.objects.select_related('id_anggota', 'id_buku').all()
+    if status:
+        feedback_list = feedback_list.filter(status=status)
+    if kategori:
+        feedback_list = feedback_list.filter(kategori=kategori)
+    if prioritas:
+        feedback_list = feedback_list.filter(prioritas=prioritas)
+    if search:
+        feedback_list = feedback_list.filter(
+            Q(kode_tiket__icontains=search) | Q(pesan__icontains=search)
+            | Q(nama__icontains=search) | Q(email__icontains=search)
+        )
+
+    ulasan = UlasanBuku.objects.select_related('id_anggota', 'id_buku').all()
+    ratings = ulasan.aggregate(rata=Avg('rating'), jumlah=Count('id'))
+    feedback_ratings = Feedback.objects.exclude(rating__isnull=True).aggregate(rata=Avg('rating'), jumlah=Count('id'))
+    statistik_kategori = Feedback.objects.values('kategori').annotate(jumlah=Count('id')).order_by('-jumlah')
+    context = {
+        'feedback_list': Paginator(feedback_list, 15).get_page(request.GET.get('page')),
+        'ulasan': ulasan[:30],
+        'rata_ulasan': ratings['rata'] or 0,
+        'jumlah_ulasan': ratings['jumlah'] or 0,
+        'rata_feedback': feedback_ratings['rata'] or 0,
+        'jumlah_feedback_rating': feedback_ratings['jumlah'] or 0,
+        'statistik_kategori': statistik_kategori,
+        'selected_status': status,
+        'selected_kategori': kategori,
+        'selected_prioritas': prioritas,
+        'search': search,
+    }
+    return render(request, 'katalog/kelola_feedback.html', context)
+
+
+@role_required('pustakawan', 'administrator', 'kepala_perpustakaan')
+@require_POST
+def proses_feedback(request, id_feedback):
+    feedback = get_object_or_404(Feedback, pk=id_feedback)
+    feedback.status = request.POST.get('status', feedback.status)
+    feedback.prioritas = request.POST.get('prioritas', feedback.prioritas)
+    feedback.save(update_fields=['status', 'prioritas', 'updated_at'])
+    _log_activity(request, 'Feedback', 'Memproses tiket', feedback.kode_tiket)
+    messages.success(request, f'Tiket {feedback.kode_tiket} diperbarui.')
+    return redirect('kelola_feedback')
+
+
+@role_required('pustakawan', 'administrator', 'kepala_perpustakaan')
+@require_POST
+def tanggapi_feedback(request, id_feedback):
+    feedback = get_object_or_404(Feedback, pk=id_feedback)
+    tanggapan = request.POST.get('tanggapan', '').strip()
+    if not tanggapan:
+        messages.error(request, 'Tanggapan tidak boleh kosong.')
+    else:
+        feedback.tanggapan_admin = tanggapan
+        feedback.status = 'selesai'
+        feedback.save(update_fields=['tanggapan_admin', 'status', 'updated_at'])
+        if feedback.id_anggota:
+            _buat_notifikasi_anggota(
+                feedback.id_anggota, 'peminjaman', f'Tiket {feedback.kode_tiket} ditanggapi',
+                tanggapan,
+            )
+        messages.success(request, 'Tanggapan berhasil dikirim.')
+    return redirect('kelola_feedback')
+
+
+@role_required('pustakawan', 'administrator', 'kepala_perpustakaan')
+@require_POST
+def moderasi_ulasan(request, id_ulasan):
+    ulasan = get_object_or_404(UlasanBuku, pk=id_ulasan)
+    ulasan.status = request.POST.get('status', ulasan.status)
+    if ulasan.status not in {'pending', 'publik', 'ditolak'}:
+        ulasan.status = 'pending'
+    ulasan.save(update_fields=['status', 'updated_at'])
+    messages.success(request, 'Status ulasan berhasil diperbarui.')
+    return redirect('kelola_feedback')
+
+
+@role_required('pustakawan', 'administrator', 'kepala_perpustakaan')
+def ekspor_feedback_csv(request):
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="feedback_sipustaka.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['Kode Tiket', 'Nama', 'Email', 'Kategori', 'Rating', 'Pesan', 'Status', 'Prioritas', 'Dibuat'])
+    for item in Feedback.objects.all().order_by('-created_at'):
+        writer.writerow([
+            item.kode_tiket,
+            item.nama or (item.id_anggota.nama if item.id_anggota else 'Anonim'),
+            item.email or (item.id_anggota.email if item.id_anggota else ''),
+            item.get_kategori_display(),
+            item.rating or '',
+            item.pesan,
+            item.get_status_display(),
+            item.get_prioritas_display(),
+            timezone.localtime(item.created_at).strftime('%Y-%m-%d %H:%M'),
+        ])
     return response

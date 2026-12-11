@@ -17,6 +17,11 @@ class LoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={'autocomplete': 'current-password', 'class': 'form-control'}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.widget.attrs['aria-describedby'] = f'id_{name}-error'
+
 
 class MemberRegistrationForm(forms.Form):
     JENIS_ANGGOTA_CHOICES = (
@@ -175,11 +180,47 @@ class StaffAccountForm(forms.Form):
         )
 
 
+class AdminSetPasswordForm(forms.Form):
+    password1 = forms.CharField(
+        label='Kata sandi baru',
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            'autocomplete': 'new-password',
+            'class': 'form-control form-control-sm',
+        }),
+    )
+    password2 = forms.CharField(
+        label='Ulangi kata sandi baru',
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            'autocomplete': 'new-password',
+            'class': 'form-control form-control-sm',
+        }),
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password1(self):
+        password = self.cleaned_data['password1']
+        validate_password(password, user=self.user)
+        return password
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get('password1')
+        password2 = cleaned_data.get('password2')
+        if password1 and password2 and password1 != password2:
+            self.add_error('password2', 'Konfirmasi kata sandi baru tidak sama.')
+        return cleaned_data
+
+
 class PasswordResetRequestForm(forms.ModelForm):
     class Meta:
         model = PasswordResetRequest
         fields = ('identifier',)
-        labels = {'identifier': 'NIM / NIP / Email / Username'}
+        labels = {'identifier': 'NIM / NIP / Email / Username / Nama anggota'}
         widgets = {
             'identifier': forms.TextInput(attrs={
                 'autocomplete': 'username',

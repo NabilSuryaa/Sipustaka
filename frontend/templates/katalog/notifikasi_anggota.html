@@ -4,9 +4,23 @@
 <header class="mb-4">
   <span class="brand-mark fw-semibold small text-uppercase">Pusat Informasi</span>
   <h1 class="h2 mt-1 mb-1">Notifikasi</h1>
-  <p class="text-secondary mb-0">Pengingat jatuh tempo dan informasi pinjamanmu.</p>
+  <p class="text-secondary mb-0">Status peminjaman, reservasi, denda, dan pengingat untuk akunmu.</p>
 </header>
 <div class="d-grid gap-3">
+  {% for item in notifikasi %}
+    <article class="sip-card p-3 p-lg-4">
+      {% if item.kategori == 'denda' %}
+        <span class="badge text-bg-danger mb-2">Denda</span>
+      {% elif item.kategori == 'reservasi' %}
+        <span class="badge text-bg-info mb-2">Reservasi</span>
+      {% else %}
+        <span class="badge text-bg-success mb-2">Peminjaman</span>
+      {% endif %}
+      <h2 class="h5">{{ item.judul }}</h2>
+      <p class="text-secondary mb-1">{{ item.pesan }}</p>
+      <time class="small text-muted" datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"d M Y, H:i" }}</time>
+    </article>
+  {% endfor %}
   {% for reservasi in reservasi_siap %}
     <article class="sip-card p-3 p-lg-4">
       <span class="badge text-bg-info mb-2">Reservasi siap diambil</span>
@@ -28,7 +42,7 @@
       {% endif %}
     </article>
   {% endfor %}
-  {% if not pinjaman and not reservasi_siap %}
+  {% if not pinjaman and not reservasi_siap and not notifikasi %}
     <section class="sip-card p-5 text-center">
       <h2 class="h5">Tidak ada pengingat aktif</h2>
       <p class="text-secondary mb-0">Kami akan menampilkan pemberitahuan pinjaman di sini.</p>

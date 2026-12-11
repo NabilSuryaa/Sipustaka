@@ -43,6 +43,10 @@
   </div>
 </form>
 
+<p class="visually-hidden" role="status" aria-live="polite">
+  {% if query %}Hasil pencarian untuk {{ query }}: {% endif %}
+  {{ page_obj.paginator.count }} buku ditemukan.
+</p>
 {% if page_obj.object_list %}
   <div class="row g-3 g-lg-4">
     {% for buku in page_obj %}

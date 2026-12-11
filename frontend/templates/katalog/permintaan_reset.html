@@ -4,7 +4,7 @@
 <header class="mb-4">
   <span class="brand-mark fw-semibold small text-uppercase">Administrasi Akun</span>
   <h1 class="h2 mt-1 mb-1">Permintaan Reset Kata Sandi</h1>
-  <p class="text-secondary mb-0">Tinjau dan tandai permintaan bantuan akun yang sudah ditangani.</p>
+  <p class="text-secondary mb-0">Setujui permintaan dengan mengirim tautan ke email terdaftar. Jika tidak ada email, verifikasi identitas lalu atur sandi sementara secara manual. Data pengunjung impor yang belum punya akun akan dibuatkan akun dengan username kode anggota.</p>
 </header>
 <form method="get" class="sip-card p-3 mb-4">
   <div class="row g-3 align-items-end">
@@ -41,10 +41,22 @@
             </td>
             <td class="text-end">
               {% if item.status == 'pending' %}
-                <form method="post" action="{% url 'tandai_reset_diproses' item.id %}">
+                <form method="post" action="{% url 'tandai_reset_diproses' item.id %}" class="mb-2">
                   {% csrf_token %}
-                  <button class="btn btn-sm btn-outline-success" type="submit">Tandai diproses</button>
+                  <button class="btn btn-sm btn-outline-success" type="submit">Setujui &amp; kirim tautan</button>
                 </form>
+                <details class="text-start">
+                  <summary class="small">Atur sandi manual (tanpa email)</summary>
+                  <form method="post" action="{% url 'reset_password_request_manual' item.id %}" class="mt-2">
+                    {% csrf_token %}
+                    <p class="small text-secondary">Gunakan hanya setelah identitas anggota diverifikasi. Sampaikan sandi sementara melalui kanal yang aman.</p>
+                    <label class="form-label small" for="reset-password-{{ item.id }}">Sandi sementara</label>
+                    <input class="form-control form-control-sm mb-2" id="reset-password-{{ item.id }}" type="password" name="password1" autocomplete="new-password" required>
+                    <label class="form-label small" for="reset-password-confirm-{{ item.id }}">Ulangi sandi sementara</label>
+                    <input class="form-control form-control-sm mb-2" id="reset-password-confirm-{{ item.id }}" type="password" name="password2" autocomplete="new-password" required>
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Atur sandi &amp; selesaikan</button>
+                  </form>
+                </details>
               {% else %}
                 <span class="small text-secondary">Selesai</span>
               {% endif %}
