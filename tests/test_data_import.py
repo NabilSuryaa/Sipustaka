@@ -16,6 +16,12 @@ class LibraryDataImportTests(TestCase):
             2087,
         )
         self.assertEqual(
+            Buku.objects.get(
+                judul='Mishneh Torah (Codification of Talmudic laws)'
+            ).year_published,
+            '15th century',
+        )
+        self.assertEqual(
             Anggota.objects.filter(kode_anggota__startswith='DATA-M-').count(),
             500,
         )

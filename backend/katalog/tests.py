@@ -26,7 +26,7 @@ class BaseSipustakaTest(TestCase):
                   `thumbnail` varchar(255),
                   `times_borrowed` integer DEFAULT 0,
                   `rating_angka` float,
-                  `year_published` varchar(10),
+                  `year_published` varchar(32),
                   `jumlah_total` integer DEFAULT 5,
                   `jumlah_tersedia` integer DEFAULT 5
                 );
