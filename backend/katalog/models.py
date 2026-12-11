@@ -15,7 +15,7 @@ class Buku(models.Model):
     thumbnail = models.CharField(max_length=255, null=True, blank=True)
     times_borrowed = models.IntegerField(default=0)
     rating_angka = models.FloatField(null=True, blank=True)
-    year_published = models.CharField(max_length=10, null=True, blank=True)
+    year_published = models.CharField(max_length=32, null=True, blank=True)
     last_borrowed_date = models.CharField(max_length=50, null=True, blank=True)
     ratings_count = models.CharField(max_length=50, null=True, blank=True)
     price = models.CharField(max_length=30, null=True, blank=True)

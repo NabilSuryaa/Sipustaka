@@ -107,12 +107,12 @@ variabel `MYSQL*` Railway. Atur juga `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`,
 ke origin HTTPS aplikasi. Jangan simpan nilai rahasia di Git.
 
 Setelah deploy pertama, jalankan impor dataset satu kali dari container layanan
-aplikasi: `railway ssh --service <nama-layanan-aplikasi> -- python manage.py import_library_data`.
+aplikasi: `railway ssh --service <nama-layanan-aplikasi> -- ./.venv/bin/python manage.py import_library_data`.
 Impor CSV tidak membuat akun login. Untuk membuat akun awal, isi secret
 `SIPUSTAKA_BOOTSTRAP_ADMIN_PASSWORD`, `SIPUSTAKA_BOOTSTRAP_HEAD_PASSWORD`,
 `SIPUSTAKA_BOOTSTRAP_LIBRARIAN_PASSWORD`, `SIPUSTAKA_BOOTSTRAP_NABIL_PASSWORD`,
 dan `SIPUSTAKA_BOOTSTRAP_ALIA_PASSWORD` dengan sandi kuat yang berbeda. Lalu
-jalankan `railway ssh --service <nama-layanan-aplikasi> -- python manage.py bootstrap_initial_accounts`.
+jalankan `railway ssh --service <nama-layanan-aplikasi> -- ./.venv/bin/python manage.py bootstrap_initial_accounts`.
 Perintah hanya membuat akun yang belum ada dan tidak mengganti sandi akun
 yang sudah ada. Hapus secret bootstrap dari Railway setelah akun berhasil
 dibuat. Semua pengguna sebaiknya membuka URL aplikasi Railway; jangan bagikan
