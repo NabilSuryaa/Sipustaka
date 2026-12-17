@@ -48,6 +48,7 @@ from .models import (
     NotifikasiAnggota,
     PasswordResetRequest,
     Peminjaman,
+    PembayaranDenda,
     PermintaanPeminjaman,
     Reservasi,
     Users,
@@ -587,6 +588,13 @@ def reservasi_buku(request, id_buku):
         buku = Buku.objects.select_for_update().filter(pk=id_buku).first()
         if buku is None:
             return render(request, 'katalog/buku_tidak_ditemukan.html', status=404)
+        if Peminjaman.objects.filter(
+            id_anggota=anggota,
+            id_buku=buku,
+            tanggal_kembali__isnull=True,
+        ).exists():
+            messages.error(request, 'Kamu sedang meminjam buku ini dan tidak dapat membuat reservasi.')
+            return redirect('detail_buku', id_buku=buku.id_buku)
         if buku.jumlah_tersedia > 0:
             messages.error(request, 'Reservasi hanya dapat dibuat untuk buku yang sedang tidak tersedia.')
             return redirect('detail_buku', id_buku=buku.id_buku)
@@ -680,9 +688,29 @@ def pinjaman_saya(request):
     pinjaman = (
         Peminjaman.objects
         .filter(id_anggota=anggota)
-        .select_related('id_buku')
+        .select_related('id_buku', 'pembayaran_denda')
         .order_by('-tanggal_pinjam', '-id_peminjaman')
     )
+    hari_ini = timezone.localdate()
+    denda_belum_lunas = Peminjaman.objects.filter(
+        id_anggota=anggota,
+        denda__gt=0,
+        pembayaran_denda__isnull=True,
+    ).exists()
+    buku_direservasi = set(
+        Reservasi.objects.filter(
+            id_buku_id__in=pinjaman.values_list('id_buku_id', flat=True),
+            status__in=('menunggu', 'siap_diambil'),
+        ).values_list('id_buku_id', flat=True)
+    )
+    for item in pinjaman:
+        item.bisa_diperpanjang = (
+            item.tanggal_kembali is None
+            and item.tanggal_jatuh_tempo >= hari_ini
+            and item.jumlah_perpanjangan < 1
+            and not denda_belum_lunas
+            and item.id_buku_id not in buku_direservasi
+        )
     reservasi = (
         Reservasi.objects
         .filter(id_anggota=anggota)
@@ -706,8 +734,74 @@ def pinjaman_saya(request):
         'pinjaman': pinjaman,
         'reservasi': reservasi,
         'permintaan_peminjaman': permintaan_peminjaman,
-        'hari_ini': timezone.localdate(),
+        'hari_ini': hari_ini,
     })
+
+
+@role_required('anggota')
+@require_POST
+def perpanjang_peminjaman(request, id_peminjaman):
+    anggota = Anggota.objects.filter(id_user=request.user).first()
+    if anggota is None:
+        return render(request, 'katalog/member_data_missing.html', status=404)
+
+    with transaction.atomic():
+        pinjaman = (
+            Peminjaman.objects
+            .select_for_update()
+            .filter(pk=id_peminjaman, id_anggota=anggota)
+            .first()
+        )
+        if pinjaman is None:
+            messages.error(request, 'Data peminjaman tidak ditemukan.')
+            return redirect('pinjaman_saya')
+        if pinjaman.tanggal_kembali is not None:
+            messages.error(request, 'Peminjaman yang sudah dikembalikan tidak dapat diperpanjang.')
+            return redirect('pinjaman_saya')
+        if pinjaman.jumlah_perpanjangan >= 1:
+            messages.error(request, 'Peminjaman hanya dapat diperpanjang satu kali.')
+            return redirect('pinjaman_saya')
+
+        hari_ini = timezone.localdate()
+        if pinjaman.tanggal_jatuh_tempo < hari_ini:
+            messages.error(request, 'Peminjaman yang telah jatuh tempo tidak dapat diperpanjang.')
+            return redirect('pinjaman_saya')
+        if Peminjaman.objects.filter(
+            id_anggota=anggota,
+            denda__gt=0,
+            pembayaran_denda__isnull=True,
+        ).exists():
+            messages.error(request, 'Lunasi denda yang belum dibayar sebelum memperpanjang pinjaman.')
+            return redirect('pinjaman_saya')
+
+        buku = Buku.objects.select_for_update().filter(pk=pinjaman.id_buku_id).first()
+        if buku is None:
+            messages.error(request, 'Data buku tidak ditemukan.')
+            return redirect('pinjaman_saya')
+        if Reservasi.objects.filter(
+            id_buku=buku,
+            status__in=('menunggu', 'siap_diambil'),
+        ).exists():
+            messages.error(request, 'Peminjaman tidak dapat diperpanjang karena buku sedang direservasi.')
+            return redirect('pinjaman_saya')
+
+        pinjaman.tanggal_jatuh_tempo += timedelta(days=7)
+        pinjaman.jumlah_perpanjangan += 1
+        pinjaman.save(update_fields=('tanggal_jatuh_tempo', 'jumlah_perpanjangan'))
+        _buat_notifikasi_anggota(
+            anggota,
+            'peminjaman',
+            'Peminjaman berhasil diperpanjang',
+            f'Batas pengembalian buku "{buku.judul}" diperpanjang sampai '
+            f'{pinjaman.tanggal_jatuh_tempo:%d-%m-%Y}.',
+        )
+        _log_activity(request, 'Transaksi', 'Memperpanjang peminjaman', buku.judul)
+
+    messages.success(
+        request,
+        f'Peminjaman berhasil diperpanjang sampai {pinjaman.tanggal_jatuh_tempo:%d-%m-%Y}.',
+    )
+    return redirect('pinjaman_saya')
 
 
 @role_required('anggota')
@@ -841,6 +935,16 @@ def kelola_transaksi(request):
     )
     return render(request, 'katalog/kelola_transaksi.html', {
         'pinjaman': pinjaman[:100],
+        'denda_belum_lunas': (
+            Peminjaman.objects
+            .filter(
+                tanggal_kembali__isnull=False,
+                denda__gt=0,
+                pembayaran_denda__isnull=True,
+            )
+            .select_related('id_anggota', 'id_buku')
+            .order_by('tanggal_kembali', 'id_peminjaman')[:100]
+        ),
         'permintaan_peminjaman': permintaan_peminjaman[:100],
         'query': query,
         'anggota_aktif': Anggota.objects.filter(status_aktif=1).order_by('nama'),
@@ -859,10 +963,18 @@ def _catat_peminjaman(request, anggota, buku, permintaan=None):
         .order_by('requested_at')
         .first()
     )
-    if reservasi_siap and reservasi_siap.id_anggota_id != anggota.id_anggota:
+    menggunakan_reservasi = (
+        reservasi_siap is not None
+        and reservasi_siap.id_anggota_id == anggota.id_anggota
+    )
+    if (
+        reservasi_siap
+        and not menggunakan_reservasi
+        and buku.jumlah_tersedia <= 0
+    ):
         messages.error(request, 'Buku ini sudah disiapkan untuk anggota yang melakukan reservasi.')
         return False
-    if buku.jumlah_tersedia <= 0 and reservasi_siap is None:
+    if buku.jumlah_tersedia <= 0 and not menggunakan_reservasi:
         messages.error(request, 'Buku sedang tidak tersedia untuk dipinjam.')
         return False
     konfigurasi = KonfigurasiSistem.objects.get_or_create(pk=1)[0]
@@ -884,7 +996,7 @@ def _catat_peminjaman(request, anggota, buku, permintaan=None):
         ),
         status_transaksi='dipinjam',
     )
-    if reservasi_siap:
+    if menggunakan_reservasi:
         reservasi_siap.status = 'selesai'
         reservasi_siap.completed_at = timezone.localdate()
         reservasi_siap.save(update_fields=('status', 'completed_at'))
@@ -892,7 +1004,7 @@ def _catat_peminjaman(request, anggota, buku, permintaan=None):
         buku.jumlah_tersedia -= 1
     buku.times_borrowed += 1
     update_fields = ['times_borrowed']
-    if reservasi_siap is None:
+    if not menggunakan_reservasi:
         update_fields.append('jumlah_tersedia')
     buku.save(update_fields=update_fields)
     if permintaan is not None:
@@ -1106,6 +1218,51 @@ def proses_pengembalian(request, id_peminjaman):
         )
     else:
         messages.success(request, 'Pengembalian berhasil dicatat tanpa denda.')
+    return redirect('kelola_transaksi')
+
+
+@role_required('pustakawan', 'administrator')
+@require_POST
+def proses_pembayaran_denda(request, id_peminjaman):
+    with transaction.atomic():
+        pinjaman = (
+            Peminjaman.objects
+            .select_for_update()
+            .select_related('id_anggota', 'id_buku')
+            .filter(pk=id_peminjaman)
+            .first()
+        )
+        if pinjaman is None:
+            messages.error(request, 'Data peminjaman tidak ditemukan.')
+            return redirect('kelola_transaksi')
+        if pinjaman.tanggal_kembali is None or pinjaman.denda <= 0:
+            messages.error(request, 'Tidak ada denda yang dapat dilunasi untuk transaksi ini.')
+            return redirect('kelola_transaksi')
+        if PembayaranDenda.objects.filter(id_peminjaman=pinjaman).exists():
+            messages.error(request, 'Denda untuk transaksi ini sudah dilunasi.')
+            return redirect('kelola_transaksi')
+
+        pembayaran = PembayaranDenda.objects.create(
+            id_peminjaman=pinjaman,
+            nominal=pinjaman.denda,
+            id_petugas=request.user.pk,
+        )
+        nominal = f'{pembayaran.nominal:,.0f}'.replace(',', '.')
+        _buat_notifikasi_anggota(
+            pinjaman.id_anggota,
+            'denda',
+            'Denda berhasil dilunasi',
+            f'Denda sebesar Rp {nominal} untuk buku "{pinjaman.id_buku.judul}" '
+            'telah dicatat lunas.',
+        )
+        _log_activity(
+            request,
+            'Transaksi',
+            'Mencatat pelunasan denda',
+            f'{pinjaman.kode_transaksi}: Rp {nominal}',
+        )
+
+    messages.success(request, f'Pelunasan denda Rp {nominal} berhasil dicatat.')
     return redirect('kelola_transaksi')
 
 

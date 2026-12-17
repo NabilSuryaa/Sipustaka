@@ -133,12 +133,30 @@ class Peminjaman(models.Model):
     tanggal_pinjam = models.DateField()
     tanggal_jatuh_tempo = models.DateField()
     tanggal_kembali = models.DateField(null=True, blank=True)
+    jumlah_perpanjangan = models.PositiveSmallIntegerField(default=0)
     status_transaksi = models.CharField(max_length=50, default='dipinjam')
     denda = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
 
     class Meta:
         db_table = 'peminjaman'
         managed = False
+
+
+class PembayaranDenda(models.Model):
+    id_pembayaran = models.AutoField(primary_key=True)
+    id_peminjaman = models.OneToOneField(
+        Peminjaman,
+        on_delete=models.PROTECT,
+        db_column='id_peminjaman',
+        db_constraint=False,
+        related_name='pembayaran_denda',
+    )
+    nominal = models.DecimalField(max_digits=10, decimal_places=2)
+    tanggal_bayar = models.DateTimeField(auto_now_add=True)
+    id_petugas = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'pembayaran_denda'
 
 
 class PermintaanPeminjaman(models.Model):
