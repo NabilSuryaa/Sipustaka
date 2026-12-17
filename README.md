@@ -43,6 +43,20 @@ Anggota dapat mengajukan peminjaman dari detail buku yang tersedia. Pustakawan
 mengonfirmasi permintaan di menu **Transaksi** setelah buku diserahkan; jumlah
 stok dan tanggal jatuh tempo baru diperbarui saat konfirmasi. Anggota dapat
 memantau atau membatalkan permintaan yang masih menunggu di **Pinjaman Saya**.
+Peminjaman yang belum jatuh tempo dapat diperpanjang satu kali selama 7 hari,
+selama tidak ada denda anggota yang belum lunas dan tidak ada reservasi aktif
+untuk buku tersebut. Pustakawan atau administrator mencatat pelunasan denda
+secara manual setelah menerima pembayaran penuh; aplikasi tidak memproses
+pembayaran melalui payment gateway.
+
+### Pengujian Peminjaman, Pengembalian, dan Denda
+
+Jalankan pengujian terkait dari root repository:
+
+```powershell
+pytest -v --ds=sipustaka_project.test_settings tests/test_fr006_fr008_pengembalian_denda.py
+python manage.py test katalog.tests_reservasi --settings=sipustaka_project.test_settings -v 2
+```
 
 ## Tech Stack
 

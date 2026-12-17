@@ -50,7 +50,7 @@
 <section class="sip-card p-3 p-lg-4">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Dikembalikan</th><th>Status</th><th>Denda</th><th class="text-end">Bukti</th></tr></thead>
+      <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Dikembalikan</th><th>Status</th><th>Denda</th><th>Pembayaran denda</th><th class="text-end">Aksi</th></tr></thead>
       <tbody>
         {% for item in pinjaman %}
           <tr>
@@ -68,10 +68,32 @@
               {% endif %}
             </td>
             <td>Rp {{ item.denda|floatformat:0 }}</td>
-            <td class="text-end"><a class="btn btn-sm btn-outline-success" href="{% url 'bukti_peminjaman' item.id_peminjaman %}">Cetak bukti</a></td>
+            <td>
+              {% if item.denda > 0 %}
+                {% if item.pembayaran_denda %}
+                  <span class="badge text-bg-success">Lunas</span>
+                  <span class="d-block small text-secondary">{{ item.pembayaran_denda.tanggal_bayar|date:"d M Y H:i" }}</span>
+                {% else %}
+                  <span class="badge text-bg-warning">Belum lunas</span>
+                {% endif %}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                <a class="btn btn-sm btn-outline-success" href="{% url 'bukti_peminjaman' item.id_peminjaman %}">Cetak bukti</a>
+                {% if item.bisa_diperpanjang %}
+                  <form method="post" action="{% url 'perpanjang_peminjaman' item.id_peminjaman %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Perpanjang 7 hari</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
           </tr>
         {% empty %}
-          <tr><td class="text-center text-secondary py-5" colspan="7">Belum ada riwayat peminjaman.</td></tr>
+          <tr><td class="text-center text-secondary py-5" colspan="8">Belum ada riwayat peminjaman.</td></tr>
         {% endfor %}
       </tbody>
     </table>

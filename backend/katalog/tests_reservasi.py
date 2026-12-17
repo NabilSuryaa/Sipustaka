@@ -284,6 +284,15 @@ class TestPeminjamanReservasi(DasarReservasi):
         self.pinjam(self.a2)
         self.assertEqual(Peminjaman.objects.count(), 0)
 
+    def test_r23_peminjaman_biasa_mengurangi_stok(self):
+        """R23: peminjaman tanpa reservasi membuat transaksi dan mengurangi stok tersedia."""
+        self.set_stok(1)
+
+        self.pinjam(self.a1)
+
+        self.assertEqual(Peminjaman.objects.filter(id_anggota=self.a1).count(), 1)
+        self.assertEqual(self.stok(), 0)
+
 
 class TestKelolaReservasi(DasarReservasi):
     def test_r20_pustakawan_membuka_kelola_reservasi(self):
@@ -323,9 +332,14 @@ class TestTemuanCelah(DasarReservasi):
         """C02: buku 2 eksemplar, satu ditahan untuk a1 dan satu bebas (stok 1).
         Anggota a2 seharusnya bisa meminjam eksemplar yang bebas."""
         self.set_stok(1, total=2)
-        self.reservasi(self.a1, 'siap_diambil', pickup_deadline=timezone.localdate())
+        reservasi = self.reservasi(
+            self.a1, 'siap_diambil', pickup_deadline=timezone.localdate()
+        )
         self.client.force_login(self.pustakawan)
         self.client.post(reverse('proses_peminjaman'), {
             'id_anggota': self.a2.id_anggota, 'id_buku': self.buku.pk,
         })
+        self.refresh(reservasi)
         self.assertEqual(Peminjaman.objects.filter(id_anggota=self.a2).count(), 1)
+        self.assertEqual(reservasi.status, 'siap_diambil')
+        self.assertEqual(self.stok(), 0)

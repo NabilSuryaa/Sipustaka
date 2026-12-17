@@ -108,4 +108,35 @@
     </table>
   </div>
 </section>
+
+<section class="sip-card p-3 p-lg-4 mt-4">
+  <div class="mb-3">
+    <h2 class="h5 mb-1">Denda belum lunas</h2>
+    <p class="small text-secondary mb-0">Catat hanya setelah menerima pembayaran penuh secara manual.</p>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Transaksi</th><th>Anggota</th><th>Buku</th><th>Tanggal kembali</th><th>Denda</th><th class="text-end">Aksi</th></tr></thead>
+      <tbody>
+        {% for item in denda_belum_lunas %}
+          <tr>
+            <td>{{ item.kode_transaksi }}</td>
+            <td>{{ item.id_anggota.nama }}<span class="d-block small text-secondary">{{ item.id_anggota.kode_anggota }}</span></td>
+            <td>{{ item.id_buku.judul }}</td>
+            <td>{{ item.tanggal_kembali|date:"d M Y" }}</td>
+            <td>Rp {{ item.denda|floatformat:0 }}</td>
+            <td class="text-end">
+              <form method="post" action="{% url 'proses_pembayaran_denda' item.id_peminjaman %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-success" type="submit">Catat lunas</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-secondary py-4" colspan="6">Tidak ada denda yang menunggu pelunasan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}
