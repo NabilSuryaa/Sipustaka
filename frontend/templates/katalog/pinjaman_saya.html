@@ -28,6 +28,7 @@
               {% endif %}
             </td>
             <td class="text-end">
+              <div class="d-inline-flex align-items-center gap-2">
               {% if item.status == 'menunggu' %}
                 <form method="post" action="{% url 'batalkan_permintaan_peminjaman' item.id_permintaan %}">
                   {% csrf_token %}
@@ -36,6 +37,7 @@
               {% else %}
                 <span class="text-secondary">-</span>
               {% endif %}
+              </div>
             </td>
           </tr>
         {% empty %}
@@ -48,7 +50,7 @@
 <section class="sip-card p-3 p-lg-4">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Dikembalikan</th><th>Status</th><th>Denda</th></tr></thead>
+      <thead><tr><th>Buku</th><th>Tanggal pinjam</th><th>Jatuh tempo</th><th>Dikembalikan</th><th>Status</th><th>Denda</th><th class="text-end">Bukti</th></tr></thead>
       <tbody>
         {% for item in pinjaman %}
           <tr>
@@ -66,9 +68,10 @@
               {% endif %}
             </td>
             <td>Rp {{ item.denda|floatformat:0 }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-success" href="{% url 'bukti_peminjaman' item.id_peminjaman %}">Cetak bukti</a></td>
           </tr>
         {% empty %}
-          <tr><td class="text-center text-secondary py-5" colspan="6">Belum ada riwayat peminjaman.</td></tr>
+          <tr><td class="text-center text-secondary py-5" colspan="7">Belum ada riwayat peminjaman.</td></tr>
         {% endfor %}
       </tbody>
     </table>

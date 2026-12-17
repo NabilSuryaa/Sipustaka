@@ -27,6 +27,7 @@ urlpatterns = [
     path('reservasi/<int:id_reservasi>/batalkan/', views.batalkan_reservasi, name='batalkan_reservasi'),
     path('rekomendasi/', views.rekomendasi_buku, name='rekomendasi_buku'),
     path('pinjaman-saya/', views.pinjaman_saya, name='pinjaman_saya'),
+    path('pinjaman/<int:id_peminjaman>/bukti/', views.bukti_peminjaman, name='bukti_peminjaman'),
     path('notifikasi/', views.notifikasi_anggota, name='notifikasi_anggota'),
     path('profil/', views.profil_anggota, name='profil_anggota'),
     path('transaksi/', views.kelola_transaksi, name='kelola_transaksi'),
