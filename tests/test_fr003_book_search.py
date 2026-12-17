@@ -141,6 +141,7 @@ class BookSearchTests(TransactionTestCase):
         self.assertFalse(Peminjaman.objects.filter(id_buku=buku).exists())
         self.assertContains(response, 'Permintaan peminjaman berhasil dikirim')
         self.assertContains(response, 'Menunggu konfirmasi pustakawan')
+        self.assertNotContains(response, 'Cetak bukti')
 
         response = self.client.get(reverse('detail_buku', args=(buku.pk,)))
         self.assertContains(response, 'menunggu konfirmasi pustakawan')
@@ -160,6 +161,73 @@ class BookSearchTests(TransactionTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(permintaan.status, 'dibatalkan')
         self.assertContains(response, 'berhasil dibatalkan')
+
+    def test_member_can_print_confirmed_loan_receipt_only(self):
+        buku = self.make_book('Buku Bukti', 'Penulis Uji')
+        anggota = Anggota.objects.get(id_user=self.user)
+        pinjaman = Peminjaman.objects.create(
+            kode_transaksi='TRANSAKSI-ABC123',
+            id_anggota=anggota,
+            id_buku=buku,
+            tanggal_pinjam='2026-12-17',
+            tanggal_jatuh_tempo='2026-12-24',
+            status_transaksi='dipinjam',
+        )
+
+        response = self.client.get(reverse('pinjaman_saya'))
+
+        self.assertContains(
+            response,
+            reverse('bukti_peminjaman', args=(pinjaman.pk,)),
+        )
+        response = self.client.get(
+            reverse('bukti_peminjaman', args=(pinjaman.pk,)),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, pinjaman.kode_transaksi)
+        self.assertContains(response, 'Bukti Peminjaman Buku')
+        self.assertContains(response, 'data:image/png;base64,')
+        self.assertContains(response, f'alt="QR code untuk transaksi {pinjaman.kode_transaksi}"')
+        self.assertContains(response, 'Jatuh tempo')
+        self.assertContains(response, '2026')
+
+        other_user = Users.objects.create_user(
+            username='anggota-lain',
+            password='SandiAman-123',
+            role='anggota',
+        )
+        Anggota.objects.create(
+            id_user=other_user,
+            kode_anggota='NIM-LAIN',
+            nama='Anggota Lain',
+            status_aktif=1,
+        )
+        other_client = Client()
+        other_client.force_login(
+            other_user,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+        response = other_client.get(
+            reverse('bukti_peminjaman', args=(pinjaman.pk,)),
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_pending_request_has_no_receipt(self):
+        buku = self.make_book('Buku Menunggu', 'Penulis Uji')
+        permintaan = PermintaanPeminjaman.objects.create(
+            id_anggota=Anggota.objects.get(id_user=self.user),
+            id_buku=buku,
+        )
+
+        response = self.client.get(reverse('pinjaman_saya'))
+
+        self.assertContains(response, 'Menunggu konfirmasi pustakawan')
+        self.assertNotContains(response, 'Cetak bukti')
+        self.assertEqual(
+            self.client.get(reverse('bukti_peminjaman', args=(permintaan.pk,))).status_code,
+            404,
+        )
 
     def test_detail_buku_yang_tidak_ada_menampilkan_pesan_ramah(self):
         response = self.client.get(reverse('detail_buku', args=(999999,)))

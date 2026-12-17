@@ -1,12 +1,15 @@
+import base64
 import logging
 import pandas as pd
 import csv
 import json
 import binascii
+from io import BytesIO
 from smtplib import SMTPException
 from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
+import qrcode
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -704,6 +707,26 @@ def pinjaman_saya(request):
         'reservasi': reservasi,
         'permintaan_peminjaman': permintaan_peminjaman,
         'hari_ini': timezone.localdate(),
+    })
+
+
+@role_required('anggota')
+def bukti_peminjaman(request, id_peminjaman):
+    anggota = Anggota.objects.filter(id_user=request.user).first()
+    if anggota is None:
+        return render(request, 'katalog/member_data_missing.html', status=404)
+
+    pinjaman = get_object_or_404(
+        Peminjaman.objects.select_related('id_anggota', 'id_buku'),
+        pk=id_peminjaman,
+        id_anggota=anggota,
+    )
+    qr_image = qrcode.make(pinjaman.kode_transaksi)
+    qr_buffer = BytesIO()
+    qr_image.save(qr_buffer, format='PNG')
+    return render(request, 'katalog/bukti_transaksi.html', {
+        'pinjaman': pinjaman,
+        'qr_code': base64.b64encode(qr_buffer.getvalue()).decode('ascii'),
     })
 
 

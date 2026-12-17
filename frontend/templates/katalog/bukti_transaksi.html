@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Bukti Peminjaman | SIPUSTAKA{% endblock %}
+{% block extra_head %}
+<style>
+  @media print {
+    @page { size: A5 portrait; margin: 14mm; }
+    body { color: #111 !important; background: #fff !important; font-family: Arial, sans-serif !important; }
+    .sip-sidebar, .sip-topbar, .sip-mobile-nav, .sip-guest-header, .skip-link, .receipt-actions { display: none !important; }
+    .sip-app-layout, .sip-main-column { display: block !important; min-height: 0 !important; }
+    #main-content { width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    .receipt-card { border: 1px solid #222 !important; background: #fff !important; box-shadow: none !important; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<section class="sip-card receipt-card p-4 p-md-5 mx-auto" style="max-width: 680px;">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="brand-mark fw-semibold small text-uppercase">SIPUSTAKA</span>
+      <h1 class="h3 mt-1 mb-1">Bukti Peminjaman Buku</h1>
+      <p class="text-secondary mb-0">Tunjukkan bukti transaksi ini kepada petugas perpustakaan.</p>
+    </div>
+    {% if pinjaman.tanggal_kembali %}
+      <span class="badge text-bg-success">Dikembalikan</span>
+    {% else %}
+      <span class="badge text-bg-warning">Sedang dipinjam</span>
+    {% endif %}
+  </div>
+
+  <div class="border rounded-3 p-3 p-md-4 mb-4 text-center">
+    <div class="small text-secondary mb-1">KODE TRANSAKSI</div>
+    <div class="font-monospace fw-bold" style="font-size: clamp(1.7rem, 7vw, 2.5rem); letter-spacing: .08em;">{{ pinjaman.kode_transaksi }}</div>
+    <img class="d-block mx-auto mt-3" src="data:image/png;base64,{{ qr_code }}" width="200" height="200" alt="QR code untuk transaksi {{ pinjaman.kode_transaksi }}">
+    <div class="small text-secondary mt-2">Pindai QR untuk mendapatkan kode transaksi, atau tunjukkan kodenya kepada petugas.</div>
+  </div>
+
+  <dl class="row mb-0">
+    <dt class="col-5 col-sm-4">Nama anggota</dt>
+    <dd class="col-7 col-sm-8">{{ pinjaman.id_anggota.nama }}</dd>
+    <dt class="col-5 col-sm-4">Kode anggota</dt>
+    <dd class="col-7 col-sm-8">{{ pinjaman.id_anggota.kode_anggota }}</dd>
+    <dt class="col-5 col-sm-4">Judul buku</dt>
+    <dd class="col-7 col-sm-8">{{ pinjaman.id_buku.judul }}</dd>
+    <dt class="col-5 col-sm-4">Tanggal pinjam</dt>
+    <dd class="col-7 col-sm-8">{{ pinjaman.tanggal_pinjam|date:"d M Y" }}</dd>
+    <dt class="col-5 col-sm-4">Jatuh tempo</dt>
+    <dd class="col-7 col-sm-8">{{ pinjaman.tanggal_jatuh_tempo|date:"d M Y" }}</dd>
+    {% if pinjaman.tanggal_kembali %}
+      <dt class="col-5 col-sm-4">Tanggal kembali</dt>
+      <dd class="col-7 col-sm-8">{{ pinjaman.tanggal_kembali|date:"d M Y" }}</dd>
+    {% endif %}
+  </dl>
+</section>
+<div class="receipt-actions d-flex justify-content-center gap-2 mt-4">
+  <button class="btn btn-sip" type="button" onclick="window.print()">Cetak bukti</button>
+  <a class="btn btn-outline-secondary" href="{% url 'pinjaman_saya' %}">Kembali</a>
+</div>
+{% endblock %}
