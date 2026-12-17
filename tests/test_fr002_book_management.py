@@ -1,8 +1,12 @@
+import os
 from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 from django.contrib.auth.hashers import check_password
 from django.core import mail
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test import TransactionTestCase
 from django.urls import reverse
@@ -541,6 +545,46 @@ class BookAndMemberManagementTests(TransactionTestCase):
         self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
         target.refresh_from_db()
         self.assertTrue(target.check_password(new_password))
+
+    def test_bootstrap_initial_accounts_create_missing_accounts_without_leaking_passwords(self):
+        passwords = {
+            'SIPUSTAKA_BOOTSTRAP_ADMIN_PASSWORD': 'Violet!Orbit-7392-Pine',
+            'SIPUSTAKA_BOOTSTRAP_HEAD_PASSWORD': 'Mango!Cobalt-582-Spark',
+            'SIPUSTAKA_BOOTSTRAP_LIBRARIAN_PASSWORD': 'Quartz!River-317-Pine',
+            'SIPUSTAKA_BOOTSTRAP_NABIL_PASSWORD': 'Nimbus!Falcon-824-Teal',
+            'SIPUSTAKA_BOOTSTRAP_ALIA_PASSWORD': 'Cedar!Comet-591-Blue',
+        }
+        accounts = (
+            ('admin', 'administrator', passwords['SIPUSTAKA_BOOTSTRAP_ADMIN_PASSWORD']),
+            ('kepala_perpus', 'kepala_perpustakaan', passwords['SIPUSTAKA_BOOTSTRAP_HEAD_PASSWORD']),
+            ('pustakawan', 'pustakawan', passwords['SIPUSTAKA_BOOTSTRAP_LIBRARIAN_PASSWORD']),
+            ('nabil', 'anggota', passwords['SIPUSTAKA_BOOTSTRAP_NABIL_PASSWORD']),
+            ('alia', 'anggota', passwords['SIPUSTAKA_BOOTSTRAP_ALIA_PASSWORD']),
+        )
+        output = StringIO()
+
+        with patch.dict(os.environ, passwords, clear=False):
+            call_command('bootstrap_initial_accounts', stdout=output)
+            for variable in passwords:
+                os.environ.pop(variable, None)
+            call_command('bootstrap_initial_accounts', stdout=StringIO())
+
+        self.assertNotIn('Violet!Orbit-7392-Pine', output.getvalue())
+        for username, role, password in accounts:
+            user = Users.objects.get(username=username)
+            self.assertEqual(user.role, role)
+            self.assertTrue(check_password(password, user.password))
+            self.assertNotEqual(password, user.password)
+        for username in ('nabil', 'alia'):
+            self.assertTrue(
+                Anggota.objects.filter(id_user__username=username, status_aktif=1).exists()
+            )
+
+    def test_bootstrap_initial_accounts_requires_secret_for_missing_users(self):
+        with self.assertRaises(CommandError):
+            call_command('bootstrap_initial_accounts', stdout=StringIO())
+
+        self.assertFalse(Users.objects.filter(username='admin').exists())
 
     def test_administrator_can_manually_reset_password_when_member_has_no_email(self):
         administrator = Users.objects.create_user(
