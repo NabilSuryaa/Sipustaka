@@ -26,6 +26,34 @@ REPO_DIR = BASE_DIR.parent
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'true').strip().lower() == 'true'
 
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'filters': {
+        'require_debug_false': {
+            '()': 'django.utils.log.RequireDebugFalse',
+        },
+    },
+    'handlers': {
+        'console_errors': {
+            'class': 'logging.StreamHandler',
+            'level': 'ERROR',
+        },
+        'mail_admins': {
+            'class': 'django.utils.log.AdminEmailHandler',
+            'filters': ['require_debug_false'],
+            'level': 'ERROR',
+        },
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['console_errors', 'mail_admins'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
+}
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
@@ -68,6 +96,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'katalog.middleware.RequirePasswordChangeMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -159,10 +188,13 @@ MEDIA_ROOT = REPO_DIR / 'media'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-EMAIL_BACKEND = os.environ.get(
-    'EMAIL_BACKEND',
-    'django.core.mail.backends.console.EmailBackend',
+RAILWAY_DEPLOYMENT = bool(os.environ.get('RAILWAY_ENVIRONMENT'))
+DEFAULT_EMAIL_BACKEND = (
+    'django.core.mail.backends.smtp.EmailBackend'
+    if RAILWAY_DEPLOYMENT or not DEBUG
+    else 'django.core.mail.backends.console.EmailBackend'
 )
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', '').strip() or DEFAULT_EMAIL_BACKEND
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
@@ -173,5 +205,5 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ValueError('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.')
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL',
-    'noreply@sipustaka.local',
+    EMAIL_HOST_USER or 'noreply@sipustaka.local',
 )

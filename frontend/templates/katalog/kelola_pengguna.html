@@ -4,7 +4,7 @@
 <header class="mb-4">
   <span class="brand-mark fw-semibold small text-uppercase">Administrasi Akun</span>
   <h1 class="h2 mt-1 mb-1">Kelola Pengguna</h1>
-  <p class="text-secondary mb-0">Tinjau identitas, peran, dan status keanggotaan akun.</p>
+  <p class="text-secondary mb-0">Tinjau identitas, peran, dan status keanggotaan. Untuk anggota, kirim tautan reset melalui email agar mereka mengatur kata sandi sendiri.</p>
 </header>
 <section class="sip-card p-3 p-lg-4 mb-4" aria-labelledby="create-user-heading">
   <div class="mb-3">
@@ -48,7 +48,7 @@
 <section class="sip-card p-3 p-lg-4">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Pengguna</th><th>NIM / NIP</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Ubah peran</th><th>Kata sandi</th></tr></thead>
+      <thead><tr><th>Pengguna</th><th>NIM / NIP</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Ubah peran</th><th>Reset kata sandi</th></tr></thead>
       <tbody>
         {% for pengguna in page_obj %}
           <tr>
@@ -76,7 +76,21 @@
               </form>
             </td>
             <td>
-              {% if pengguna.id_user != user.id_user %}
+              {% if pengguna.role == 'anggota' %}
+                {% if pengguna.account_active and pengguna.member_profile.email %}
+                  <form method="post" action="{% url 'kirim_tautan_reset_pengguna' pengguna.id_user %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-success" type="submit">Kirim tautan reset</button>
+                  </form>
+                  <form method="post" action="{% url 'kirim_sandi_sementara_anggota' pengguna.id_user %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Kirim sandi sementara</button>
+                    <span class="small text-secondary">Wajib diganti saat masuk pertama kali.</span>
+                  </form>
+                {% else %}
+                  <span class="small text-secondary">Email anggota belum tersedia</span>
+                {% endif %}
+              {% elif pengguna.id_user != user.id_user %}
                 <details>
                   <summary class="small">Atur ulang</summary>
                   <form method="post" action="{% url 'atur_kata_sandi_pengguna' pengguna.id_user %}" class="mt-2">

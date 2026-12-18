@@ -7,13 +7,18 @@
   not be committed here.
 - `users.password_hash` stores Django-encoded password hashes. Create or change passwords
   with Django's password APIs; never write plaintext passwords to the database.
+- The `users.must_change_password` flag marks an account that must replace a temporary
+  password before accessing other application pages; migration `0012` adds it with a
+  default of `false` for existing accounts.
 - Seeded demo member accounts have unusable passwords until an administrator assigns
   an initial password through account management.
 - Password-reset requests with a registered member email send a one-time reset link.
-  Requests without email access must be identity-verified by an administrator, who can
-  set a temporary password from the reset-request queue. For a uniquely matched active
-  imported visitor, this also creates and links a login account using the member code
-  as the username. Ambiguous names or conflicting usernames need administrator review.
+  An administrator can also email a generated temporary password to an active member;
+  that account must change it before accessing other application pages. Requests without
+  email access must be identity-verified by an administrator, who can set a temporary
+  password from the reset-request queue. For a uniquely matched active imported visitor,
+  this also creates and links a login account using the member code as the username.
+  Ambiguous names or conflicting usernames need administrator review.
 - The default development email backend prints reset links to the server console; set
   `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
   and the TLS/SSL settings to deliver email to users.

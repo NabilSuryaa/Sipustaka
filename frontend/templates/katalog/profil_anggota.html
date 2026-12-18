@@ -8,6 +8,9 @@
   <p class="text-secondary mb-0">Kelola informasi profil dan kata sandi akunmu.</p>
 </header>
 <div class="d-grid gap-4" style="max-width:760px">
+  {% if user.must_change_password %}
+    <div class="alert alert-warning mb-0" role="alert">Sandi sementara harus diganti sebelum menggunakan aplikasi.</div>
+  {% endif %}
   <section class="sip-card p-3 p-lg-4 d-flex align-items-center gap-3">
     <span class="sip-avatar" style="width:72px;height:72px;flex-basis:72px">
       {% if user.role == 'administrator' %}

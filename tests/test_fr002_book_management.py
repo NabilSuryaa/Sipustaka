@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 from io import StringIO
+from smtplib import SMTPException
 from unittest.mock import patch
 from urllib.parse import urlparse
 
@@ -8,7 +9,7 @@ from django.contrib.auth.hashers import check_password
 from django.core import mail
 from django.core.management import CommandError, call_command
 from django.db import connection
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -546,6 +547,219 @@ class BookAndMemberManagementTests(TransactionTestCase):
         target.refresh_from_db()
         self.assertTrue(target.check_password(new_password))
 
+    def test_administrator_sends_member_a_reset_link_instead_of_setting_password(self):
+        administrator = Users.objects.create_user(
+            username='administrator-member-reset',
+            password='SandiAman-123',
+            role='administrator',
+        )
+        target = Users.objects.create_user(
+            username='nim-member-reset',
+            password='Password-Lama-123!',
+            role='anggota',
+        )
+        Anggota.objects.create(
+            id_user=target,
+            kode_anggota='nim-member-reset',
+            nama='Anggota Reset',
+            jenis_anggota='mahasiswa',
+            email='member-link-reset@example.test',
+            status_aktif=1,
+        )
+        self.client.force_login(
+            administrator,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+
+        response = self.client.get(reverse('kelola_pengguna'))
+        self.assertContains(response, 'Kirim tautan reset')
+
+        response = self.client.post(
+            reverse('atur_kata_sandi_pengguna', args=(target.id_user,)),
+            {
+                'password1': 'SandiAdmin-Baru-2026!',
+                'password2': 'SandiAdmin-Baru-2026!',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        target.refresh_from_db()
+        self.assertTrue(target.check_password('Password-Lama-123!'))
+        self.assertEqual(len(mail.outbox), 0)
+
+        response = self.client.post(
+            reverse('kirim_tautan_reset_pengguna', args=(target.id_user,)),
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('member-link-reset@example.test', mail.outbox[0].to)
+        reset_request = PasswordResetRequest.objects.get()
+        self.assertEqual(reset_request.identifier, 'member-link-reset@example.test')
+        self.assertEqual(reset_request.status, 'processed')
+        reset_path = urlparse(mail.outbox[0].body.splitlines()[2]).path
+        response = self.client.get(reset_path)
+        self.assertContains(response, 'Atur ulang kata sandi')
+
+        new_password = 'SandiMandiri-Baru-2026!'
+        response = self.client.post(reset_path, {
+            'password1': new_password,
+            'password2': new_password,
+        })
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        target.refresh_from_db()
+        self.assertTrue(target.check_password(new_password))
+
+    @patch(
+        'katalog.views.get_random_string',
+        return_value='Temporary-Only-Once-2026!',
+    )
+    def test_administrator_can_email_temporary_password_and_force_member_change(
+        self,
+        get_random_string_mock,
+    ):
+        administrator = Users.objects.create_user(
+            username='administrator-temporary-password',
+            password='SandiAman-123',
+            role='administrator',
+        )
+        target = Users.objects.create_user(
+            username='nim-temporary-password',
+            password='Password-Lama-123!',
+            role='anggota',
+        )
+        Anggota.objects.create(
+            id_user=target,
+            kode_anggota='nim-temporary-password',
+            nama='Anggota Sandi Sementara',
+            jenis_anggota='mahasiswa',
+            email='member-temporary-password@example.test',
+            status_aktif=1,
+        )
+        self.client.force_login(
+            administrator,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+
+        response = self.client.get(reverse('kelola_pengguna'))
+        self.assertContains(response, 'Kirim sandi sementara')
+        response = self.client.post(
+            reverse('kirim_sandi_sementara_anggota', args=(target.id_user,)),
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        get_random_string_mock.assert_called_once_with(32)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('member-temporary-password@example.test', mail.outbox[0].to)
+        self.assertIn('Temporary-Only-Once-2026!', mail.outbox[0].body)
+        self.assertIn('wajib mengganti sandi ini setelah masuk', mail.outbox[0].body)
+        target.refresh_from_db()
+        self.assertTrue(target.must_change_password)
+        self.assertTrue(target.check_password('Temporary-Only-Once-2026!'))
+        self.assertNotEqual(target.password, 'Temporary-Only-Once-2026!')
+
+        self.client.post(reverse('logout'))
+        response = self.client.post(reverse('login'), {
+            'identifier': target.username,
+            'password': 'Temporary-Only-Once-2026!',
+        }, follow=True)
+        self.assertContains(response, 'Sandi sementara harus diganti')
+        self.assertRedirects(
+            self.client.get(reverse('dashboard_anggota')),
+            reverse('profil_anggota'),
+        )
+
+        new_password = 'SandiAnggotaBaru-2026!'
+        response = self.client.post(reverse('profil_anggota'), {
+            'action': 'change_password',
+            'current_password': 'Temporary-Only-Once-2026!',
+            'new_password': new_password,
+            'confirm_password': new_password,
+        }, follow=True)
+        self.assertContains(response, 'Kata sandi berhasil diubah')
+        target.refresh_from_db()
+        self.assertFalse(target.must_change_password)
+        self.assertTrue(target.check_password(new_password))
+        self.assertEqual(self.client.get(reverse('dashboard_anggota')).status_code, 200)
+
+    @override_settings(
+        DEBUG=True,
+        RAILWAY_DEPLOYMENT=False,
+        EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend',
+    )
+    @patch('katalog.views.send_mail', return_value=1)
+    def test_console_email_backend_warns_message_is_not_sent_to_inbox(self, send_mail_mock):
+        administrator = Users.objects.create_user(
+            username='administrator-console-email',
+            password='SandiAman-123',
+            role='administrator',
+        )
+        target = Users.objects.create_user(
+            username='nim-console-email',
+            password='Password-Lama-123!',
+            role='anggota',
+        )
+        Anggota.objects.create(
+            id_user=target,
+            kode_anggota='nim-console-email',
+            nama='Anggota Email Lokal',
+            jenis_anggota='mahasiswa',
+            email='member-console-email@example.test',
+            status_aktif=1,
+        )
+        self.client.force_login(
+            administrator,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+
+        response = self.client.post(
+            reverse('kirim_sandi_sementara_anggota', args=(target.id_user,)),
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'tidak dikirim ke Inbox')
+        self.assertContains(response, 'dicetak di terminal yang menjalankan server lokal')
+        send_mail_mock.assert_called_once()
+
+    @patch('katalog.views.send_mail', side_effect=SMTPException('SMTP unavailable'))
+    def test_gagal_mengirim_sandi_sementara_tidak_mengubah_sandi_lama(self, send_mail_mock):
+        administrator = Users.objects.create_user(
+            username='administrator-failed-temporary-password',
+            password='SandiAman-123',
+            role='administrator',
+        )
+        target = Users.objects.create_user(
+            username='nim-failed-temporary-password',
+            password='Password-Lama-123!',
+            role='anggota',
+        )
+        Anggota.objects.create(
+            id_user=target,
+            kode_anggota='nim-failed-temporary-password',
+            nama='Anggota Email Gagal',
+            jenis_anggota='mahasiswa',
+            email='member-email-failed@example.test',
+            status_aktif=1,
+        )
+        self.client.force_login(
+            administrator,
+            backend='katalog.auth_backends.MemberAuthenticationBackend',
+        )
+
+        with self.assertLogs('katalog.views', level='ERROR'):
+            response = self.client.post(
+                reverse('kirim_sandi_sementara_anggota', args=(target.id_user,)),
+                follow=True,
+            )
+
+        self.assertTrue(send_mail_mock.called)
+        self.assertContains(response, 'Sandi anggota tidak diubah')
+        target.refresh_from_db()
+        self.assertTrue(target.check_password('Password-Lama-123!'))
+        self.assertFalse(target.must_change_password)
+
     def test_bootstrap_initial_accounts_create_missing_accounts_without_leaking_passwords(self):
         passwords = {
             'SIPUSTAKA_BOOTSTRAP_ADMIN_PASSWORD': 'Violet!Orbit-7392-Pine',
@@ -631,6 +845,7 @@ class BookAndMemberManagementTests(TransactionTestCase):
         reset_request.refresh_from_db()
         self.assertTrue(target.check_password(new_password))
         self.assertNotEqual(target.password, new_password)
+        self.assertTrue(target.must_change_password)
         self.assertEqual(reset_request.status, 'processed')
 
     def test_administrator_links_imported_visitor_and_closes_duplicate_requests(self):
@@ -667,6 +882,7 @@ class BookAndMemberManagementTests(TransactionTestCase):
         self.assertIsNotNone(visitor.id_user)
         self.assertEqual(visitor.id_user.username, 'DATA-M-0499')
         self.assertTrue(visitor.id_user.check_password(new_password))
+        self.assertTrue(visitor.id_user.must_change_password)
         self.assertEqual(older_request.status, 'processed')
         self.assertEqual(reset_request.status, 'processed')
 

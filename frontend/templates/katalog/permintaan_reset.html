@@ -4,7 +4,7 @@
 <header class="mb-4">
   <span class="brand-mark fw-semibold small text-uppercase">Administrasi Akun</span>
   <h1 class="h2 mt-1 mb-1">Permintaan Reset Kata Sandi</h1>
-  <p class="text-secondary mb-0">Setujui permintaan dengan mengirim tautan ke email terdaftar. Jika tidak ada email, verifikasi identitas lalu atur sandi sementara secara manual. Data pengunjung impor yang belum punya akun akan dibuatkan akun dengan username kode anggota.</p>
+  <p class="text-secondary mb-0">Permintaan dari halaman lupa kata sandi dicatat di sini setelah email ditemukan. Status “Tautan terkirim” berarti server email menerima pesan, bukan jaminan pesan masuk ke Inbox; periksa Spam atau Promosi jika email belum terlihat. Jika pengiriman gagal, status tetap menunggu agar petugas dapat mencoba lagi.</p>
 </header>
 <form method="get" class="sip-card p-3 mb-4">
   <div class="row g-3 align-items-end">
@@ -17,7 +17,7 @@
       <select class="form-select" id="reset-status" name="status">
         <option value="">Semua</option>
         <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Menunggu</option>
-        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Diproses</option>
+        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Tautan terkirim</option>
       </select>
     </div>
     <div class="col-md-2 d-grid"><button class="btn btn-sip" type="submit">Terapkan</button></div>
@@ -36,7 +36,7 @@
               {% if item.status == 'pending' %}
                 <span class="badge text-bg-warning">Menunggu</span>
               {% else %}
-                <span class="badge text-bg-success">Diproses</span>
+                <span class="badge text-bg-success">Tautan terkirim</span>
               {% endif %}
             </td>
             <td class="text-end">
@@ -58,7 +58,7 @@
                   </form>
                 </details>
               {% else %}
-                <span class="small text-secondary">Selesai</span>
+                <span class="small text-secondary">Tautan terkirim</span>
               {% endif %}
             </td>
           </tr>

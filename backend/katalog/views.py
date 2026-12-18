@@ -24,6 +24,7 @@ from django.http import HttpResponse
 from django.db.models import Count, Sum, Avg
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.http import require_POST
@@ -168,6 +169,53 @@ def _password_reset_target(identifier):
     return user, member
 
 
+def _email_backend_error():
+    console_backend = 'django.core.mail.backends.console.EmailBackend'
+    if (
+        settings.EMAIL_BACKEND == console_backend
+        and (settings.RAILWAY_DEPLOYMENT or not settings.DEBUG)
+    ):
+        return 'The console email backend cannot deliver messages in production.'
+    if (
+        settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend'
+        and not settings.EMAIL_HOST.strip()
+    ):
+        return 'EMAIL_HOST is not configured.'
+    return ''
+
+
+def _email_delivery_notice(recipient):
+    if settings.EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend':
+        return (
+            f'Email untuk "{recipient}" tidak dikirim ke Inbox; isi email dicetak '
+            'di terminal yang menjalankan server lokal.'
+        )
+    return f'Email berhasil dikirim ke "{recipient}".'
+
+
+def _send_account_email(subject, message, recipient, log_context):
+    configuration_error = _email_backend_error()
+    if configuration_error:
+        logger.error('%s: %s', log_context, configuration_error)
+        return False
+
+    try:
+        sent = send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [recipient],
+            fail_silently=False,
+        )
+    except (SMTPException, OSError):
+        logger.exception('%s', log_context)
+        return False
+    if not sent:
+        logger.error('%s: email backend did not send a message.', log_context)
+        return False
+    return True
+
+
 def _send_password_reset_email(request, user, member):
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     reset_url = request.build_absolute_uri(reverse(
@@ -183,21 +231,30 @@ def _send_password_reset_email(request, user, member):
         'Tautan ini hanya dapat digunakan sekali dan berlaku selama 3 hari. '
         'Jika Anda tidak meminta reset kata sandi, abaikan email ini.'
     )
-    try:
-        sent = send_mail(
-            'Reset kata sandi SIPUSTAKA',
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [member.email.strip()],
-            fail_silently=False,
-        )
-    except (SMTPException, OSError):
-        logger.exception('Password reset email delivery failed.')
-        return False
-    if not sent:
-        logger.error('Password reset email backend did not send a message.')
-        return False
-    return True
+    return _send_account_email(
+        'Reset kata sandi SIPUSTAKA',
+        message,
+        member.email.strip(),
+        'Password reset email delivery failed',
+    )
+
+
+def _send_temporary_password_email(request, user, member, temporary_password):
+    login_url = request.build_absolute_uri(reverse('login'))
+    message = (
+        'Administrator SIPUSTAKA mengatur sandi sementara untuk akun Anda.\n\n'
+        f'Username: {user.username}\n'
+        f'Sandi sementara: {temporary_password}\n'
+        f'Halaman masuk: {login_url}\n\n'
+        'Demi keamanan, Anda wajib mengganti sandi ini setelah masuk. '
+        'Jangan bagikan sandi sementara ini kepada siapa pun.'
+    )
+    return _send_account_email(
+        'Sandi sementara akun SIPUSTAKA',
+        message,
+        member.email.strip(),
+        'Temporary password email delivery failed',
+    )
 
 
 def _mark_reset_requests_processed(identifier):
@@ -267,6 +324,12 @@ def login_view(request):
             if user is not None:
                 login(request, user, backend=LOGIN_BACKEND)
                 _log_activity(request, 'Login', 'Berhasil masuk')
+                if user.must_change_password:
+                    messages.warning(
+                        request,
+                        'Sandi sementara harus diganti sebelum menggunakan aplikasi.',
+                    )
+                    return redirect('profil_anggota')
                 return redirect(_dashboard_url(user))
         else:
             error_message = 'Username, NIM/NIP, atau kata sandi tidak cocok.'
@@ -304,20 +367,39 @@ def daftar_anggota(request):
 def password_reset_request(request):
     form = PasswordResetRequestForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        reset_request = form.save()
-        identifier = form.cleaned_data['identifier'].strip()
-        user, member = _password_reset_target(identifier)
-        if user and member and _send_password_reset_email(request, user, member):
-            _mark_reset_requests_processed(identifier)
+        email = form.cleaned_data['email'].strip()
+        members = list(
+            Anggota.objects.filter(
+                email__iexact=email,
+                id_user__isnull=False,
+                status_aktif=1,
+            ).select_related('id_user')[:2]
+        )
+        if len(members) == 1 and members[0].id_user.role == 'anggota':
+            reset_request = PasswordResetRequest.objects.create(identifier=email)
+            if not _send_password_reset_email(request, members[0].id_user, members[0]):
+                messages.error(
+                    request,
+                    'Tautan reset belum dapat dikirim. Silakan hubungi petugas.',
+                )
+            else:
+                reset_request.status = 'processed'
+                reset_request.save(update_fields=('status',))
+                messages.success(
+                    request,
+                    'Jika email terdaftar pada akun anggota aktif, tautan reset akan dikirim. '
+                    'Jika tidak menerima email atau tidak dapat mengaksesnya, hubungi petugas.',
+                )
+        else:
+            messages.success(
+                request,
+                'Jika email terdaftar pada akun anggota aktif, tautan reset akan dikirim. '
+                'Jika tidak menerima email atau tidak dapat mengaksesnya, hubungi petugas.',
+            )
         _log_activity(
             request,
             'Akun',
-            'Mengajukan reset kata sandi',
-        )
-        messages.success(
-            request,
-            'Jika identitas cocok dengan akun yang memiliki email terdaftar, tautan reset akan dikirim. '
-            'Jika email tidak diterima atau Anda tidak memiliki akses email, hubungi petugas.',
+            'Meminta tautan reset kata sandi',
         )
         return redirect('password_reset_request')
     return render(request, 'katalog/password_reset_request.html', {'form': form})
@@ -867,6 +949,9 @@ def profil_anggota(request):
 
     if request.method == 'POST':
         action = request.POST.get('action')
+        if request.user.must_change_password and action != 'change_password':
+            messages.error(request, 'Ganti sandi sementara sebelum memperbarui profil.')
+            return redirect('profil_anggota')
         if action == 'update_profile' and anggota is not None:
             nama = request.POST.get('nama', '').strip()
             email = request.POST.get('email', '').strip()
@@ -896,7 +981,8 @@ def profil_anggota(request):
                     messages.error(request, ' '.join(exc.messages))
                 else:
                     request.user.set_password(new_password)
-                    request.user.save(update_fields=('password',))
+                    request.user.must_change_password = False
+                    request.user.save(update_fields=('password', 'must_change_password'))
                     update_session_auth_hash(request, request.user)
                     _log_activity(request, 'Akun', 'Mengubah kata sandi')
                     messages.success(request, 'Kata sandi berhasil diubah.')
@@ -1457,6 +1543,12 @@ def atur_kata_sandi_pengguna(request, id_user):
     if user == request.user:
         messages.error(request, 'Gunakan halaman Profil Saya untuk mengubah kata sandi akun sendiri.')
         return redirect('kelola_pengguna')
+    if user.role == 'anggota':
+        messages.error(
+            request,
+            'Untuk akun anggota, kirim tautan reset agar anggota mengatur kata sandi sendiri.',
+        )
+        return redirect('kelola_pengguna')
 
     form = AdminSetPasswordForm(request.POST, user=user)
     if not form.is_valid():
@@ -1472,6 +1564,73 @@ def atur_kata_sandi_pengguna(request, id_user):
     user.save(update_fields=('password',))
     _log_activity(request, 'Akun', 'Mengatur kata sandi pengguna', user.username)
     messages.success(request, f'Kata sandi pengguna "{user.username}" berhasil diperbarui.')
+    return redirect('kelola_pengguna')
+
+
+@role_required('administrator')
+@require_POST
+def kirim_tautan_reset_pengguna(request, id_user):
+    user = get_object_or_404(Users, id_user=id_user, role='anggota')
+    member = _member_for_password_reset(user)
+    if not member:
+        messages.error(
+            request,
+            'Anggota harus memiliki akun aktif dan email terdaftar sebelum tautan reset dapat dikirim.',
+        )
+        return redirect('kelola_pengguna')
+    reset_request = PasswordResetRequest.objects.create(
+        identifier=member.email.strip(),
+    )
+    if not _send_password_reset_email(request, user, member):
+        messages.error(request, 'Tautan reset gagal dikirim. Periksa konfigurasi email lalu coba lagi.')
+        return redirect('kelola_pengguna')
+
+    reset_request.status = 'processed'
+    reset_request.save(update_fields=('status',))
+    _log_activity(request, 'Akun', 'Mengirim tautan reset kata sandi', user.username)
+    messages.success(request, _email_delivery_notice(member.email))
+    return redirect('kelola_pengguna')
+
+
+@role_required('administrator')
+@require_POST
+def kirim_sandi_sementara_anggota(request, id_user):
+    user = get_object_or_404(Users, id_user=id_user, role='anggota')
+    member = _member_for_password_reset(user)
+    if not member:
+        messages.error(
+            request,
+            'Anggota harus memiliki akun aktif dan email terdaftar sebelum sandi sementara dapat dikirim.',
+        )
+        return redirect('kelola_pengguna')
+
+    temporary_password = get_random_string(32)
+    with transaction.atomic():
+        user.set_password(temporary_password)
+        user.must_change_password = True
+        user.save(update_fields=('password', 'must_change_password'))
+        email_sent = _send_temporary_password_email(
+            request,
+            user,
+            member,
+            temporary_password,
+        )
+        if not email_sent:
+            transaction.set_rollback(True)
+
+    if not email_sent:
+        messages.error(
+            request,
+            'Sandi anggota tidak diubah karena email sandi sementara gagal dikirim.',
+        )
+        return redirect('kelola_pengguna')
+
+    _log_activity(request, 'Akun', 'Mengirim sandi sementara anggota', user.username)
+    messages.success(
+        request,
+        f'Sandi sementara dibuat. {_email_delivery_notice(member.email)} '
+        'Anggota wajib menggantinya saat masuk.',
+    )
     return redirect('kelola_pengguna')
 
 
@@ -1519,7 +1678,8 @@ def tandai_reset_diproses(request, id_request):
     _log_activity(request, 'Akun', 'Memproses permintaan reset', reset_request.identifier)
     messages.success(
         request,
-        'Tautan reset sudah dikirim ke email terdaftar. Permintaan ditandai sudah diproses.',
+        f'{_email_delivery_notice(member.email)} '
+        'Permintaan ditandai sudah diproses.',
     )
     return redirect('permintaan_reset')
 
@@ -1574,12 +1734,14 @@ def reset_password_request_manual(request, id_request):
                 username=member.kode_anggota.strip(),
                 password=form.cleaned_data['password1'],
                 role='anggota',
+                must_change_password=True,
             )
             member.id_user = user
             member.save(update_fields=('id_user',))
         else:
             user.set_password(form.cleaned_data['password1'])
-            user.save(update_fields=('password',))
+            user.must_change_password = True
+            user.save(update_fields=('password', 'must_change_password'))
         _mark_reset_requests_processed(reset_request.identifier)
         _log_activity(request, 'Akun', 'Mengatur ulang kata sandi dari permintaan', user.username)
     messages.success(

@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from django.contrib.auth.hashers import make_password
 from django.core import mail
 from django.db import connection
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -246,38 +246,97 @@ class LoginFlowTests(TransactionTestCase):
         response = self.client.get(reverse('dashboard_anggota'))
         self.assertRedirects(response, f'{reverse("login")}?next={reverse("dashboard_anggota")}')
 
-    def test_password_reset_mengirim_tautan_dan_mengubah_kata_sandi(self):
-        response = self.client.post(reverse('password_reset_request'), {
-            'identifier': 'member@example.test',
+    def test_sandi_sementara_memaksa_ganti_sebelum_akses_aplikasi(self):
+        temporary_password = 'SandiSementara-Uji-2026!'
+        self.user.set_password(temporary_password)
+        self.user.must_change_password = True
+        self.user.save(update_fields=('password', 'must_change_password'))
+
+        response = self.client.post(reverse('login'), {
+            'identifier': 'NIM001',
+            'password': temporary_password,
         }, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Jika identitas cocok dengan akun')
-        self.assertEqual(PasswordResetRequest.objects.count(), 1)
-        self.assertEqual(PasswordResetRequest.objects.get().status, 'processed')
+        self.assertContains(response, 'Sandi sementara harus diganti')
+        self.assertRedirects(
+            self.client.get(reverse('dashboard_anggota')),
+            reverse('profil_anggota'),
+        )
+
+        new_password = 'SandiBaru-Anggota-2026!'
+        response = self.client.post(reverse('profil_anggota'), {
+            'action': 'change_password',
+            'current_password': temporary_password,
+            'new_password': new_password,
+            'confirm_password': new_password,
+        }, follow=True)
+        self.assertContains(response, 'Kata sandi berhasil diubah')
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.must_change_password)
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertEqual(self.client.get(reverse('dashboard_anggota')).status_code, 200)
+
+    def test_password_reset_hanya_meminta_email_mengirim_tautan_dan_mengubah_sandi(self):
+        self.user.must_change_password = True
+        self.user.save(update_fields=('must_change_password',))
+        response = self.client.post(reverse('password_reset_request'), {
+            'email': 'member@example.test',
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Jika email terdaftar pada akun anggota aktif')
+        reset_request = PasswordResetRequest.objects.get()
+        self.assertEqual(reset_request.identifier, 'member@example.test')
+        self.assertEqual(reset_request.status, 'processed')
         self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('member@example.test', mail.outbox[0].to)
         reset_path = urlparse(mail.outbox[0].body.splitlines()[2]).path
 
         response = self.client.get(reset_path)
         self.assertContains(response, 'Atur ulang kata sandi')
+        new_password = 'KataSandiBaru-Tes-2026!'
         response = self.client.post(reset_path, {
-            'password1': 'KataSandiBaru-Tes-2026!',
-            'password2': 'KataSandiBaru-Tes-2026!',
+            'password1': new_password,
+            'password2': new_password,
         })
 
         self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
         self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password('KataSandiBaru-Tes-2026!'))
-        self.assertEqual(
-            self.client.get(reset_path).status_code,
-            400,
-        )
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertFalse(self.user.must_change_password)
+        self.assertEqual(self.client.get(reset_path).status_code, 400)
 
     def test_password_reset_akun_tidak_dikenal_tidak_mengirim_email(self):
         response = self.client.post(reverse('password_reset_request'), {
-            'identifier': 'tidak-ada@example.test',
+            'email': 'tidak-ada@example.test',
         }, follow=True)
 
-        self.assertContains(response, 'Jika identitas cocok dengan akun')
+        self.assertContains(response, 'Jika email terdaftar pada akun anggota aktif')
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(PasswordResetRequest.objects.count(), 0)
+
+    @patch('katalog.views.send_mail', side_effect=SMTPException('SMTP unavailable'))
+    def test_password_reset_email_gagal_dan_tercatat_menunggu_admin(self, send_mail_mock):
+        with self.assertLogs('katalog.views', level='ERROR'):
+            response = self.client.post(reverse('password_reset_request'), {
+                'email': 'member@example.test',
+            }, follow=True)
+
+        self.assertTrue(send_mail_mock.called)
+        self.assertContains(response, 'Tautan reset belum dapat dikirim')
+        self.assertEqual(PasswordResetRequest.objects.get().status, 'pending')
+
+    @override_settings(
+        DEBUG=True,
+        RAILWAY_DEPLOYMENT=True,
+        EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend',
+    )
+    def test_password_reset_console_backend_tidak_dianggap_terkirim_di_railway(self):
+        with self.assertLogs('katalog.views', level='ERROR'):
+            response = self.client.post(reverse('password_reset_request'), {
+                'email': 'member@example.test',
+            }, follow=True)
+
+        self.assertContains(response, 'Tautan reset belum dapat dikirim')
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(PasswordResetRequest.objects.get().status, 'pending')
 
@@ -290,23 +349,14 @@ class LoginFlowTests(TransactionTestCase):
             status_aktif=1,
         )
 
-        self.client.post(reverse('password_reset_request'), {
-            'identifier': 'IMPOR001',
+        response = self.client.post(reverse('password_reset_request'), {
+            'email': 'IMPOR001',
         })
 
+        self.assertTrue(response.context['form'].has_error('email'))
         self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(PasswordResetRequest.objects.get().status, 'pending')
+        self.assertEqual(PasswordResetRequest.objects.count(), 0)
         self.assertIsNone(Anggota.objects.get(kode_anggota='IMPOR001').id_user)
-
-    @patch('katalog.views.send_mail', side_effect=SMTPException('SMTP unavailable'))
-    def test_gagal_kirim_email_membiarkan_permintaan_di_antrean_admin(self, send_mail_mock):
-        with self.assertLogs('katalog.views', level='ERROR'):
-            self.client.post(reverse('password_reset_request'), {
-                'identifier': 'member@example.test',
-            })
-
-        self.assertTrue(send_mail_mock.called)
-        self.assertEqual(PasswordResetRequest.objects.get().status, 'pending')
 
     def test_token_reset_kedaluwarsa_ditolak(self):
         uidb64 = urlsafe_base64_encode(force_bytes(self.user.pk))

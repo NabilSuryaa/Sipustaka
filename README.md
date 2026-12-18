@@ -133,13 +133,17 @@ dibuat. Semua pengguna sebaiknya membuka URL aplikasi Railway; jangan bagikan
 kredensial database produksi ke laptop anggota tim.
 
 Reset kata sandi anggota mengirim tautan sekali pakai melalui email. Untuk
-deployment, atur `EMAIL_BACKEND` ke
-`django.core.mail.backends.smtp.EmailBackend`, lalu konfigurasi `EMAIL_HOST`,
-`EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` atau
-`EMAIL_USE_SSL`, dan `DEFAULT_FROM_EMAIL` melalui environment. Pengembangan
-secara default menggunakan backend console; tautan reset akan terlihat di
-terminal. Akun impor tanpa akun login tertaut atau email tetap menunggu
-verifikasi petugas.
+deployment Railway, backend SMTP dipilih secara default. Konfigurasikan
+`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
+`EMAIL_USE_TLS` atau `EMAIL_USE_SSL`, dan `DEFAULT_FROM_EMAIL` sebagai Railway
+Variables; `DEFAULT_FROM_EMAIL` sebaiknya cocok dengan akun/pengirim SMTP.
+Backend console hanya untuk pengembangan lokal dan tidak akan dianggap sebagai
+pengiriman berhasil di produksi. Jika SMTP belum tersedia atau gagal, permintaan
+tetap berstatus menunggu dan kesalahan dicatat. Email yang diterima server SMTP
+masih dapat masuk ke Spam atau Promosi. Pengembangan lokal secara default
+menggunakan backend console sehingga tautan reset terlihat di terminal. Admin
+juga dapat mengirim sandi sementara ke anggota aktif; anggota wajib menggantinya
+sebelum dapat membuka halaman aplikasi lainnya.
 
 ## Aturan Kerja Tim
 

@@ -53,6 +53,7 @@ class Users(AbstractBaseUser):
     role = models.CharField(max_length=50, default='anggota')
     last_login = models.DateTimeField(null=True, blank=True, db_column='login_terakhir')
     created_at = models.DateTimeField(auto_now_add=True)
+    must_change_password = models.BooleanField(default=False)
 
     objects = UsersManager()
 

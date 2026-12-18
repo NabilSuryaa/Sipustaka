@@ -38,6 +38,16 @@ urlpatterns = [
     path('pengguna/', views.kelola_pengguna, name='kelola_pengguna'),
     path('pengguna/<int:id_user>/peran/', views.ubah_peran_pengguna, name='ubah_peran_pengguna'),
     path('pengguna/<int:id_user>/kata-sandi/', views.atur_kata_sandi_pengguna, name='atur_kata_sandi_pengguna'),
+    path(
+        'pengguna/<int:id_user>/kirim-tautan-reset/',
+        views.kirim_tautan_reset_pengguna,
+        name='kirim_tautan_reset_pengguna',
+    ),
+    path(
+        'pengguna/<int:id_user>/kirim-sandi-sementara/',
+        views.kirim_sandi_sementara_anggota,
+        name='kirim_sandi_sementara_anggota',
+    ),
     path('permintaan-reset/', views.permintaan_reset, name='permintaan_reset'),
     path('permintaan-reset/<int:id_request>/selesai/', views.tandai_reset_diproses, name='tandai_reset_diproses'),
     path(

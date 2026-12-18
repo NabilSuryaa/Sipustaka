@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import Anggota, PasswordResetRequest, Users
+from .models import Anggota, Users
 
 
 class LoginForm(forms.Form):
@@ -216,17 +216,15 @@ class AdminSetPasswordForm(forms.Form):
         return cleaned_data
 
 
-class PasswordResetRequestForm(forms.ModelForm):
-    class Meta:
-        model = PasswordResetRequest
-        fields = ('identifier',)
-        labels = {'identifier': 'NIM / NIP / Email / Username / Nama anggota'}
-        widgets = {
-            'identifier': forms.TextInput(attrs={
-                'autocomplete': 'username',
-                'class': 'form-control',
-            }),
-        }
+class PasswordResetRequestForm(forms.Form):
+    email = forms.EmailField(
+        label='Email terdaftar',
+        max_length=254,
+        widget=forms.EmailInput(attrs={
+            'autocomplete': 'email',
+            'class': 'form-control',
+        }),
+    )
 
 
 class PasswordResetConfirmForm(forms.Form):
@@ -266,5 +264,6 @@ class PasswordResetConfirmForm(forms.Form):
 
     def save(self):
         self.user.set_password(self.cleaned_data['password1'])
-        self.user.save(update_fields=('password',))
+        self.user.must_change_password = False
+        self.user.save(update_fields=('password', 'must_change_password'))
         return self.user
